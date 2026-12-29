@@ -28,6 +28,7 @@ Braucht Windows 10 oder neuer und Stream Deck 7.1 oder neuer. Entwickelt und get
 | Den Zug | Er hält an oder fährt weiter. |
 | Eine Weiche | Sie stellt sich um. Die hellen Schienen zeigen, wohin es geht. Das zählt für Züge, die vom einzelnen Ende kommen, alle anderen fahren einfach durch. |
 | Jedes andere Gleis | Ein Signal erscheint, und der Zug hält dort, wenn er das nächste Mal vorbeikommt. Noch einmal tippen nimmt es weg. Führen die Weichen nicht dorthin, hält der Zug stattdessen an oder fährt weiter. |
+
 ## Einstellungen
 
 Klick in der Stream-Deck-Software eine der Kacheln an.

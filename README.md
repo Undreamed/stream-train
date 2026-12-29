@@ -28,6 +28,7 @@ Needs Windows 10 or later and Stream Deck 7.1 or later. Developed and tested on 
 | The train | It stops, or goes on. |
 | A switch | It changes direction. The bright rails show which way is set. That matters for trains coming from the single end, all others just pass. |
 | Any other track | A signal goes up, and the train stops there the next time it comes by. Tap again to take the signal away. If the switches do not lead there, the train stops or goes on instead. |
+
 ## Settings
 
 Click any of the tiles in the Stream Deck app.
