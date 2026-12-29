@@ -8,7 +8,7 @@ Eine Pixel-Modelleisenbahn quer über dein Stream Deck. Leg Gleise zwischen dein
 
 **[Im Browser ausprobieren](https://undreamed.github.io/stream-train/demo/#de)**, auch ohne Stream Deck. · [English version](README.md)
 
-> **Vibe coded.** Ideen und Tests sind von einem Menschen, den Code hat Claude geschrieben. Es ist ein kostenloses Hobbyprojekt. Fehler gefunden oder eine Idee? [Schreib ein Issue](../../issues).
+> **Vibe coded.** Ideen und Tests sind von einem Menschen, den Code hat Claude geschrieben. Es ist ein kostenloses Hobbyprojekt. Fehler gefunden oder eine Idee? [Schreib ein Issue](../../issues) oder eine Mail an [plugins@undreamed.link](mailto:plugins@undreamed.link).
 
 ## Installieren
 
