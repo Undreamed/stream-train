@@ -1,6 +1,6 @@
 {
   "name": "stream-train",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A pixel-art model railway across the keys of your Stream Deck.",
   "private": true,
   "license": "MIT",

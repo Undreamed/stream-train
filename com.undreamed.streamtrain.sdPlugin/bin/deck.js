@@ -36,7 +36,7 @@ export class Deck {
     this.puffs = this.puffs.filter(({ born }) => t >= born && t - born < LIVES);
     for (const engine of cars) if (!engine.car) this.steam(engine, t);
     this.moving = cars.some(({ v }) => v > 0);
-    const calm = !cars.length && !this.puffs.length, look = `${Math.round(hour * 20)}`, fresh = scenery.lay(net, tiles);
+    const calm = !cars.length && !this.puffs.length, look = `${Math.round(hour * 20)}`, fresh = scenery.lay(net, tiles, railway.stops);
     if (calm && !fresh && this.shown === look) return false;
     this.shown = calm ? look : false;
     this.moving ||= this.puffs.length > 0 && !cars.length;

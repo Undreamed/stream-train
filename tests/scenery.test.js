@@ -37,6 +37,21 @@ test("a gate stands across the track, on every kind of tile and well inside the 
     }
   }
 });
+test("a station stands exactly as long as the train waits, on every kind of tile", () => {
+  for (const rows of [["###", "#.#", "###"], ["##.##"], [".#.", "###", ".#."], ["#"], ["##", "..", "##"], ["#####", "..#.."]]) {
+    const { deck, railway, drive } = show(rows), [train] = railway.trains, station = () => deck.scenery.things.filter(({ pixels }) => pixels === deck.scenery.kinds.station.view()).length;
+    drive(0, 2);
+    assert.equal(station(), 0);
+    train.stands = true;
+    drive(2.05, 2.1);
+    assert.equal(station(), 0, "still braking");
+    drive(2.15, 4);
+    assert.equal(station(), railway.cars(train).length ? 1 : 0, rows.join(" "));
+    train.stands = false;
+    drive(4.05, 4.3);
+    assert.equal(station(), 0);
+  }
+});
 test("nothing to see, nothing to paint", () => {
   const { deck, railway, drive } = show(["###", "#.#", "###"]);
   drive(0, 1);

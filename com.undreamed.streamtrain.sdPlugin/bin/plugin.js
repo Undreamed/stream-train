@@ -102,13 +102,13 @@ function answer({ action, context, payload }) {
   } } });
 }
 
-// --- Fingers: a short tap uses the railway and a long press builds, or the other way round ---
+// --- Fingers: a short tap uses the railway and a long press builds, or the other way round. A short tap on the train always stops it or sends it on ---
 // Returns whether holding on should do it again
 function act({ home, col, row }, long) {
-  const n = home.deck.tiles.get(col + row * home.deck.cols), builds = long === (settings.press === "operate");
+  const n = home.deck.tiles.get(col + row * home.deck.cols), swapped = settings.press === "build";
   if (!railway || n === undefined) return false;
   railway.advance(Date.now());
-  const done = builds ? railway.reshape(n) : railway.operate(n);
+  const builds = long !== swapped && (long || !railway.trainOn(n)), done = builds ? railway.reshape(n) : railway.operate(n);
   if (done) store();
   for (const one of decks.values()) tick(one);
   return builds && done;

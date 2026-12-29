@@ -118,6 +118,8 @@ export class Railway {
     });
   }
   trainOn(n) { return this.trains.find((train) => this.cars(train).some((one) => one.n === n)); }
+  // The tiles on which a train is waiting, as far as it can be seen
+  get stops() { return new Set(this.trains.filter(({ stands, v }) => stands && !v).flatMap((train) => this.cars(train).slice(0, 1).map(({ n }) => n))); }
   // Does the train get to tile n, the way the switches are set right now?
   reaches(train, n) {
     const seen = new Set();

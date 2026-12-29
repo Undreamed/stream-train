@@ -106,7 +106,17 @@ const THINGS = {
   bush: [ball(LEAVES, 3.2, 3.8), { reach: 4, height: 5 }],
   rock: [(u, v, z) => (Math.hypot(u * 0.85, v * 1.15) > 3 * Math.sqrt(Math.max(0, 1 - (z / 3) ** 2)) ? null : pick([[84, 86, 90], [112, 114, 116], [142, 144, 142], [172, 172, 166]], 0.4 + z * 0.12 - u * 0.12 - v * 0.05)), { reach: 4, height: 3 }],
   ...Object.fromEntries([1, 2, 3, 4].map((kind) => [`flowers${kind}`, [(u, v, z) => { const spot = chance(`${Math.round(u)}f${Math.round(v)}${kind}`); return spot < 0.72 || Math.hypot(u, v) > 3.6 ? null : z < 1 ? [40, 92, 44] : pick(FLOWERS, (spot - 0.72) / 0.28); }, { reach: 4, height: 2 }]])),
-  signal: [(u, v, z) => { const r = Math.hypot(u, v), wide = Math.max(Math.abs(u), Math.abs(v)); if (z < 1) return r < 2 ? [70, 68, 74] : null; if (z < 5) return r < 0.8 ? [214, 214, 220] : null; if (z >= 11) return wide < 1.6 ? DARK : null; return wide < 2.6 ? (Math.abs(u) < 1.6 && z >= 6 && z < 9 ? [255, 74, 58, 1] : DARK) : null; }, { reach: 4, height: 12 }],
+  // A small station house, its front with door, windows and clock towards the viewer
+  station: [(u, v, z) => {
+    const side = Math.abs(u), front = v > 0.6;
+    if (z >= 7) return side < 5.6 - (z - 7) * 0.5 && Math.abs(v) < 2.7 - (z - 7) * 1.1 ? (z >= 8 ? [214, 104, 78] : Math.floor(u + 20) % 3 ? [184, 76, 58] : [156, 60, 48]) : null;
+    if (side > 4.6 || Math.abs(v) > 1.6) return null;
+    if (z >= 6) return [124, 48, 40];
+    if (front && side < 1 && z < 3) return [104, 66, 44];
+    if (front && side < 0.6 && z >= 4 && z < 5) return [250, 250, 244];
+    if (front && side > 1.9 && side < 3.9 && z >= 2 && z < 4.2) return WINDOW;
+    return z < 1 ? [150, 140, 128] : side > 4 ? [204, 186, 154] : [238, 222, 190];
+  }, { reach: 7, height: 10 }],  signal: [(u, v, z) => { const r = Math.hypot(u, v), wide = Math.max(Math.abs(u), Math.abs(v)); if (z < 1) return r < 2 ? [70, 68, 74] : null; if (z < 5) return r < 0.8 ? [214, 214, 220] : null; if (z >= 11) return wide < 1.6 ? DARK : null; return wide < 2.6 ? (Math.abs(u) < 1.6 && z >= 6 && z < 9 ? [255, 74, 58, 1] : DARK) : null; }, { reach: 4, height: 12 }],
 };
 const DECOR = ["tree", "fir", "bush", "rock", "flowers1", "flowers2", null], LOW = ["bush", "rock", "flowers3", "flowers4", null], CORNERS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
 export class Scenery {
@@ -123,8 +133,9 @@ export class Scenery {
   center(i) { return [(i % this.cols) * this.pitch + (this.key - 1) / 2, Math.floor(i / this.cols) * this.pitch + (this.key - 1) / 2]; }
 
   // tiles: Map key number -> tile number. Everything that does not move, painted once
-  lay(net, tiles) {
-    const id = JSON.stringify([...tiles].map(([i, n]) => [i, net.tiles[n].id, net.pieces(n), net.sides(n).map((side) => net.links[n][side].keys > 0), net.tiles[n].halt]));
+  // stops: Set of the tiles where a train is waiting, they get a platform and a small station
+  lay(net, tiles, stops = new Set()) {
+    const id = JSON.stringify([...tiles].map(([i, n]) => [i, net.tiles[n].id, net.pieces(n), net.sides(n).map((side) => net.links[n][side].keys > 0), net.tiles[n].halt, stops.has(n)]));
     if (id === this.laid) return false;
     const ground = Object.assign(new Pixels(this.w, this.h), { data: this.lawn.data.slice() }), { k } = this;
     Object.assign(this, { laid: id, things: [], ground });
@@ -138,20 +149,40 @@ export class Scenery {
         along((at, s, set) => { if (set === layer && s % 6 >= 2 && s % 6 < 4) strip(-6, 6, (x, y) => WOOD[Math.floor(chance(`${x}w${y}`) * 2)])(at, s, set); });
         along((at, s, set) => { if (set === layer) for (const v of [-3.5, 3.5]) ground.dot(...at(v), set ? STEEL : UNSET); });
       }
-      for (const side of sides) if (net.links[n][side].keys) this.tunnel(gateOf(net, n, side), cx, cy);
       // Corners that neither a curve nor a hill needs
       const taken = ([x, y]) => pieces.some(([a, b]) => DX[a] + DX[b] === x && DY[a] + DY[b] === y) || sides.some((side) => net.links[n][side].keys && DX[side] * x + DY[side] * y > 0);
-      const free = CORNERS.filter((corner) => !taken(corner)), place = (kind, [x, y], shift = 0) => {
+      let free = CORNERS.filter((corner) => !taken(corner));
+      const house = stops.has(n) ? (free.shift() ?? [0, 1]) : null;
+      if (house) free = this.platform(pieces, (from, to) => [net.radius(n, from, to), net.length(n, from, to)], house, cx, cy, free);
+      for (const side of sides) if (net.links[n][side].keys) this.tunnel(gateOf(net, n, side), cx, cy);
+      const place = (kind, [x, y], shift = 0) => {
         const px = Math.round(cx + x * (12.5 + shift) * k), py = Math.round(cy + (y < 0 ? -8.5 - shift : 13 + shift) * k);
         for (let dy = -2; dy <= 2; dy++) for (let dx = -4; dx <= 5; dx++) if (Math.hypot((dx - 0.5) / 4.5, dy / 2) <= 1) ground.dot(px + dx, py + dy, [20, 34, 26], 0.32);
         this.things.push({ pixels: this.kinds[kind].view(), x: px, y: py, foot: py });
       };
+      if (house) place("station", house, house[1] > 0 ? 1.4 : 0);
       if (tile.halt) place("signal", free.shift() ?? [1, 1], -1);
       free.forEach((corner, c) => { const list = corner[1] > 0 ? LOW : DECOR, kind = list[Math.floor(chance(`${tile.id}d${c}`) * list.length)]; if (kind) place(kind, corner, Math.floor(chance(`${tile.id}s${c}`) * 3) - 1); });
     }
     return true;
   }
 
+  // A platform along the track that is set, on the side of the house, but not across any other track. Returns the corners that are still free
+  platform(pieces, measure, [hx, hy], cx, cy, free) {
+    const { k, ground } = this, [from, to] = pieces.at(-1), [r, length] = measure(from, to), spot = (s, v) => { const [x, y, a] = locate(from, to, s, r); return [x - Math.sin(a) * v, y + Math.cos(a) * v]; };
+    const others = pieces.slice(0, -1).flatMap(([a, b]) => { const [radius, whole] = measure(a, b); return Array.from({ length: Math.ceil(whole) + 1 }, (_, s) => locate(a, b, s, radius)); });
+    const far = (v) => { const [x, y] = spot(length / 2, v); return Math.hypot(x - hx * 12, y - hy * 12); }, side = far(10) < far(-10) ? 1 : -1, line = [];
+    for (let s = 5; s <= length - 5; s += 0.25) {
+      line.push(spot(s, side * 10));
+      for (let v = 7.4; v <= 12.4; v += 0.5) {
+        const [x, y] = spot(s, side * v);
+        if (others.some(([u, w]) => Math.hypot(u - x, w - y) < 8.6)) continue;
+        const px = Math.round(cx + x * k), py = Math.round(cy + y * k);
+        ground.dot(px, py, v >= 7.9 && v < 9 ? [238, 232, 214] : v > 12 ? [112, 106, 100] : (px + py) % 4 ? [178, 170, 158] : [160, 152, 142]);
+      }
+    }
+    return free.filter(([x, y]) => line.every(([u, v]) => Math.hypot(u - x * 12.5, v - y * 11) > 6));
+  }
   // Everything is painted into the ground, trains leave out what is behind the gate. Only a mound in front of the viewer has to cover them.
   tunnel(gate, cx, cy) {
     const { k, ground, lawn, key } = this, { kind } = gate, shape = moundOf(gate), cover = [], reach = Math.ceil(key / 2) + 2, c = Math.cos(gate.angle), s = Math.sin(gate.angle);

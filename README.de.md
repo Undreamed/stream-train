@@ -31,7 +31,7 @@ Alle Größen laufen durch automatische Tests, das Modell mit 15 Tasten ist auch
 
 | Antippen | Was passiert |
 | --- | --- |
-| Den Zug | Er hält an oder fährt weiter. |
+| Den Zug | Er hält an einem kleinen Bahnhof, der nur für die Pause auftaucht, oder fährt weiter. |
 | Eine Weiche | Sie stellt sich um. Die hellen Schienen zeigen, wohin es geht. Das zählt für Züge, die vom einzelnen Ende kommen, alle anderen fahren einfach durch. |
 | Jedes andere Gleis | Ein Signal erscheint, und der Zug hält dort, wenn er das nächste Mal vorbeikommt. Noch einmal tippen nimmt es weg. Führen die Weichen nicht dorthin, hält der Zug stattdessen an oder fährt weiter. |
 
@@ -42,7 +42,7 @@ Klick in der Stream-Deck-Software eine der Kacheln an.
 | Einstellung | Wirkung |
 | --- | --- |
 | **Zug wenden** | Schickt den Zug auf der Strecke dieser Kachel in die andere Richtung. |
-| **Kurz tippen** | Bedient die Bahn, und Halten baut. Oder umgekehrt, praktisch beim Bauen. |
+| **Kurz tippen** | Bedient die Bahn, und Halten baut. Oder umgekehrt, praktisch beim Bauen. Den Zug antippen hält ihn immer an oder schickt ihn los. |
 | **Tempo** | Etwa 2,4, 4 oder 1,3 Sekunden je Taste. |
 | **Zeit im Tunnel** | Höchstens 4 Sekunden, immer 1 Sekunde, oder so lange, wie der Weg wirklich ist. |
 | **Strecke** | Über alle Seiten, oder jede Seite für sich mit eigenem Zug. |

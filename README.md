@@ -31,7 +31,7 @@ All sizes go through automatic tests, the 15-key model has also been tried by ha
 
 | Tap | What happens |
 | --- | --- |
-| The train | It stops, or goes on. |
+| The train | It stops at a small station that appears just for the break, or goes on. |
 | A switch | It changes direction. The bright rails show which way is set. That matters for trains coming from the single end, all others just pass. |
 | Any other track | A signal goes up, and the train stops there the next time it comes by. Tap again to take the signal away. If the switches do not lead there, the train stops or goes on instead. |
 
@@ -42,7 +42,7 @@ Click any of the tiles in the Stream Deck app.
 | Setting | What it does |
 | --- | --- |
 | **Turn the train around** | Sends the train on this tile's railway the other way. |
-| **Short tap** | Uses the railway, and holding builds. Or the other way round, which is handy while building. |
+| **Short tap** | Uses the railway, and holding builds. Or the other way round, which is handy while building. Tapping the train always stops it or sends it on. |
 | **Speed** | About 2.4, 4 or 1.3 seconds per key. |
 | **Time in tunnels** | At most 4 seconds, always 1 second, or as long as the way really is. |
 | **Route** | Across all pages, or every page for itself with its own train. |

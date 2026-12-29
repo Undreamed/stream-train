@@ -72,8 +72,8 @@ describe("plugin", { concurrency: 4 }, () => {
     await wait(1100);
     assert.equal(ties(), second, "goes on after letting go");
     await deck.page({ set: { press: "build" } });
-    deck.press("1,0");
-    await deck.until(() => ties() !== second, "a change by tapping");
+    for (const spot of block) if (ties() === second) { deck.press(spot); await wait(150); } // the train covers some of them, there a tap is for the train
+    assert.notEqual(ties(), second, "no change by tapping");
     const third = ties(), state = () => JSON.stringify([deck.saved.railway.tiles.map(({ halt, turn }) => [halt, turn]), trains(deck).map(({ stands }) => stands)]), was = state();
     deck.down("1,0");
     await deck.until(() => state() !== was, "using it by holding");
@@ -97,6 +97,24 @@ describe("plugin", { concurrency: 4 }, () => {
     assert.equal((await deck.page({ press: "reverse" }, "0,0")).fields.find(({ id }) => id === "reverse").label, textsFor("en").fields.reverse);
     await deck.until(() => way() !== before, "the turn");
     assert.ok(!Object.hasOwn(deck.saved, "reverse"));
+  });
+  test("while tapping builds, a short tap on the waiting train still sends it on, and next to it changes the track", async () => {
+    let saved, kept;
+    { await using one = await open({ settings: day }); const { deck } = one; deck.show(...ROUND); await deck.until(() => deck.images.size === 8); await wait(300); saved = structuredClone(deck.saved); kept = new Map(deck.kept); }
+    Object.assign(saved, { press: "build" });
+    Object.assign(saved.railway.trains[0], { stands: true, s: 20 });
+    await using two = await open({ settings: saved }); const { deck } = two, ties = () => JSON.stringify(deck.saved.railway.tiles.map((tile) => tile.ties)), spot = (id) => { const { col, row } = deck.saved.railway.tiles.find((tile) => tile.id === id); return `${col},${row}`; };
+    for (const [at, value] of kept) deck.kept.set(at, value);
+    deck.show(...ROUND);
+    await deck.until(() => deck.images.size === 8);
+    await wait(300);
+    const here = spot(trains(deck)[0].tile), before = ties();
+    assert.ok(trains(deck)[0].stands);
+    deck.press(here);
+    await deck.until(() => !trains(deck)[0].stands, "the train to go");
+    assert.equal(ties(), before);
+    deck.press(ROUND[(ROUND.indexOf(here) + 4) % 8]);
+    await deck.until(() => ties() !== before, "another connection");
   });
   test("a restart and a page flip forget nothing", async () => {
     let saved, kept;
