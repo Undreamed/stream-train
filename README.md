@@ -4,6 +4,8 @@ A pixel-art model railway across the keys of your Stream Deck. Put track between
 
 ![St(r)eam Train on a Stream Deck](media/demo.webp)
 
+[![Trains delivered: number of downloads](https://img.shields.io/github/downloads/Undreamed/stream-train/total?style=for-the-badge&labelColor=2b2f28&color=4f8a3c&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTEgM2g2djFINnYzaDRWNEg5VjJoNHYyaC0xdjNoMnYyaDF2M2gtMWEyIDIgMCAwIDEtNCAwSDlhMiAyIDAgMCAxLTQgMCAyIDIgMCAwIDEtNCAwVjRIMXptMiAydjJoMlY1eiIvPjwvc3ZnPg%3D%3D&label=trains%20delivered)](../../releases)
+
 **[Try it in your browser](https://undreamed.github.io/stream-train/demo/)**, no Stream Deck needed. · [Deutsche Version](README.de.md)
 
 > **Vibe coded.** The ideas and the testing are human, the code was written by Claude. It is a hobby project: it works on my desk, and I promise nothing beyond that.

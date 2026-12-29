@@ -4,6 +4,8 @@ Eine Pixel-Modelleisenbahn quer über dein Stream Deck. Leg Gleise zwischen dein
 
 ![St(r)eam Train auf einem Stream Deck](media/demo.webp)
 
+[![Züge ausgeliefert: Zahl der Downloads](https://img.shields.io/github/downloads/Undreamed/stream-train/total?style=for-the-badge&labelColor=2b2f28&color=4f8a3c&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTEgM2g2djFINnYzaDRWNEg5VjJoNHYyaC0xdjNoMnYyaDF2M2gtMWEyIDIgMCAwIDEtNCAwSDlhMiAyIDAgMCAxLTQgMCAyIDIgMCAwIDEtNCAwVjRIMXptMiAydjJoMlY1eiIvPjwvc3ZnPg%3D%3D&label=Z%C3%BCge%20ausgeliefert)](../../releases)
+
 **[Im Browser ausprobieren](https://undreamed.github.io/stream-train/demo/#de)**, auch ohne Stream Deck. · [English version](README.md)
 
 > **Vibe coded.** Ideen und Tests sind von einem Menschen, den Code hat Claude geschrieben. Es ist ein Hobbyprojekt: Auf meinem Schreibtisch läuft es, mehr verspreche ich nicht.
