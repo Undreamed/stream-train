@@ -74,6 +74,10 @@ test("neighbors across the page edge: by flipping, and better by the real page o
   assert.deepEqual(one.near("a", "4,1"), [1, 3]);
   one.places.recount(count([ids("a"), [], ids("b")]));
   assert.deepEqual(one.near("a", "4,1"), [1], "a page in between keeps them apart");
+  const [a, b] = ["a", "b"].map((page) => one.places.pages[one.tile(page, page === "a" ? "4,1" : "0,1").page]);
+  assert.ok(a.book && a.book === b.book && b.leaf - a.leaf === 2, "but they are still known to be two pages apart in the same profile");
+  one.places.recount({ ...count([]), order: [[ids("a")], [ids("b")]] });
+  assert.notEqual(a.book, b.book);
 });
 test("recounting finds what was deleted unnoticed, but never trusts a count without the visible tiles", () => {
   const one = deck();
