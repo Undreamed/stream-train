@@ -1,6 +1,7 @@
 // Turns track tiles into a railway: which tiles are connected, where the tunnels are, and where a train goes next.
 //
-// Tiles that touch are connected, also across the page edge. Every end that is left open looks for another open end and digs a tunnel to it:
+// Tiles that touch are connected, also across the page edge, unless both already lead straight past each other: tracks side by side stay apart.
+// The user can choose something else for every tile, see choices(). Every end that is left open looks for another open end and digs a tunnel to it:
 // straight ahead first, then around the corner, then anywhere on the page, then on other pages of the profile, and finally to the other end of
 // its own track. If a single end is left over, its tunnel turns around underground. So there is always a way on and a train never gets stuck.
 export const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0]; // sides: 0 up, 1 right, 2 down, 3 left
@@ -12,15 +13,25 @@ export const back = (side) => (side + 2) % 4;
 const sideOf = (dx, dy) => (dx ? (dx > 0 ? RIGHT : LEFT) : dy > 0 ? DOWN : UP);
 
 export class Network {
-  // single: every page for itself
+  // single: every page for itself. Of a tile it needs, besides what Places stores, the fields fresh() returns
   constructor(places, { single = false } = {}) {
     const { tiles, pages } = places;
-    Object.assign(this, { tiles, pages, single, links: tiles.map(() => [null, null, null, null]), live: tiles.flatMap(({ gone }, n) => (gone ? [] : [n])), part: tiles.map((_, n) => n) });
-    for (const n of this.live) for (const m of places.around(n)) if (!single || tiles[n].page === tiles[m].page) {
-      const side = sideOf(...places.side(n, m));
-      this.join(n, side, m, back(side), 0);
-    }
+    Object.assign(this, { tiles, pages, single, links: tiles.map(() => [null, null, null, null]), next: tiles.map(() => [null, null, null, null]), live: tiles.flatMap(({ gone }, n) => (gone ? [] : [n])), part: tiles.map((_, n) => n) });
+    for (const n of this.live) for (const m of places.around(n)) if (!single || tiles[n].page === tiles[m].page) this.next[n][sideOf(...places.side(n, m))] = m;
+    this.connect();
     this.dig();
+  }
+  static fresh() { return { ties: {}, toe: null, turn: false }; } // ties: tile id -> connected or not, as chosen. toe: the side a switch branches from. turn: is it set to the branch?
+  static clean({ ties, toe, turn } = {}) { return { ties: Object.fromEntries(Object.entries(ties ?? {}).filter(([, on]) => typeof on === "boolean")), toe: [UP, RIGHT, DOWN, LEFT].includes(toe) ? toe : null, turn: turn === true }; }
+
+  // next: which tile touches which side, connected or not
+  connect() {
+    const { tiles, next, live } = this, on = next.map((sides) => sides.map((m) => m !== null)), chosen = (n, m) => tiles[n].ties?.[tiles[m].id] ?? tiles[m].ties?.[tiles[n].id];
+    const pairs = [DOWN, RIGHT].flatMap((side) => live.filter((n) => next[n][side] !== null).map((n) => [n, side, next[n][side]]));
+    const set = ([n, side, m], value) => { on[n][side] = on[m][back(side)] = value; }, straight = (n, side) => on[n][(side + 1) % 4] && on[n][(side + 3) % 4];
+    for (const pair of pairs) if (chosen(pair[0], pair[2]) === false) set(pair, false);
+    for (const pair of pairs) { const [n, side, m] = pair; if (chosen(n, m) === undefined && straight(n, side) && straight(m, side)) set(pair, false); }
+    for (const [n, side, m] of pairs) if (on[n][side]) this.join(n, side, m, back(side), 0);
   }
   // keys: how many keys a tunnel passes below, 0 for tiles that touch
   join(a, sideA, b, sideB, keys) {
@@ -55,7 +66,7 @@ export class Network {
       const dx = two.col - one.col, dy = two.row - one.row, far = Math.abs(dx) + Math.abs(dy), sideA = this.ahead(a, dx, dy), sideB = this.ahead(b, -dx, -dy);
       if (!dx || !dy) {
         const to = sideOf(dx, dy), from = back(to);
-        if (!links[a][to] && !links[b][from]) return { a, b, sideA: to, sideB: from, cost: far + TURN * ((to !== sideA) + (from !== sideB)), keys: far - 1 };
+        if (far > 1 && !links[a][to] && !links[b][from]) return { a, b, sideA: to, sideB: from, cost: far + TURN * ((to !== sideA) + (from !== sideB)), keys: far - 1 };
       }
       return { a, b, sideA, sideB, cost: ASTRAY + far + own, keys: far };
     }
@@ -66,22 +77,55 @@ export class Network {
     return { a, b, sideA, sideB, cost: PAGE * Math.abs(on) + keys + TURN * ((sideA !== sideOf(way, 0)) + (sideB !== sideOf(-way, 0))) + own, keys: Math.max(1, keys) };
   }
 
-  // The side a train leaves a tile on. Three sides make a switch, four a crossing.
+  // The side a train leaves a tile on. Four sides make a crossing. Three make a switch: from its toe the way leads to one of the other two, and
+  // from both of them always to the toe.
   exit(n, from) {
     const others = this.sides(n).filter((side) => side !== from);
     if (others.length !== 2) return others.length > 1 ? back(from) : others[0];
-    const stem = this.stem(n), { turn } = this.tiles[n];
-    return from === stem ? others[turn ? 1 : 0] : turn ? stem : back(from);
+    const { toe, ways } = this.fork(n);
+    return from === toe ? ways[this.tiles[n].turn ? 1 : 0] : toe;
   }
   isSwitch(n) { return this.sides(n).length === 3; }
-  stem(n) { return this.sides(n).find((side) => !this.links[n][back(side)]); }
-  // Every piece of track on a tile as [side, side, is it set?]
+  // A switch as { toe, ways: [straight on, branch] }
+  fork(n) {
+    const sides = this.sides(n), { toe: chosen } = this.tiles[n], toe = sides.includes(chosen) ? chosen : sides.find((side) => sides.includes(back(side)));
+    return { toe, ways: sides.filter((side) => side !== toe).sort((a, b) => (b === back(toe)) - (a === back(toe))) };
+  }
+  // Every piece of track on a tile as [side, side, is it set?], the one that is set last
   pieces(n) {
     const sides = this.sides(n);
     if (sides.length === 4) return [[UP, DOWN, true], [LEFT, RIGHT, true]];
     if (sides.length === 2) return [[...sides, true]];
-    const stem = this.stem(n), [a, b] = sides.filter((side) => side !== stem), { turn } = this.tiles[n];
-    return [[a, b, !turn], [a, stem, turn], [b, stem, turn]].sort((one, two) => one[2] - two[2]);
+    const { toe, ways } = this.fork(n), { turn } = this.tiles[n];
+    return [[toe, ways[0], !turn], [toe, ways[1], turn]].sort((one, two) => one[2] - two[2]);
+  }
+
+  // Everything a tile can be, depending on what it touches, as [{ sides, toe }]: straight, switches, curves, and with few neighbors also apart from them
+  choices(n) {
+    const near = [UP, RIGHT, DOWN, LEFT].filter((side) => this.next[n][side] !== null), just = (...sides) => ({ sides: sides.sort(), toe: null });
+    if (near.length < 2) return near.length ? [just(...near), just()] : [];
+    if (near.length === 2) return [just(...near), just(near[0]), just(near[1])];
+    const pairs = near.flatMap((a, i) => near.slice(i + 1).map((b) => [a, b])), line = pairs.filter(([a, b]) => b === back(a)), curves = pairs.filter(([a, b]) => b !== back(a));
+    const forks = line.flatMap(([a, b]) => near.filter((c) => c !== a && c !== b).flatMap((c) => [a, b].map((toe) => ({ sides: [a, b, c].sort(), toe })))), stem = near.length === 3 && near.find((side) => !near.includes(back(side)));
+    return [...line.map((pair) => just(...pair)), ...(near.length === 4 ? [just(...near)] : []), ...forks, ...curves.map((pair) => just(...pair)), ...(stem === false ? [] : [{ sides: [...near], toe: stem }])];
+  }
+  // Which of its choices a tile is right now, or -1
+  choice(n) {
+    const sides = `${this.sides(n).filter((side) => !this.links[n][side].keys)}`, toe = this.isSwitch(n) ? this.fork(n).toe : null;
+    return this.choices(n).findIndex((one) => `${one.sides}` === sides && (one.toe === null || one.toe === toe));
+  }
+  // Makes a tile the next one of its choices. Tiles next to it follow, everything else stays as it is. Build a new Network afterwards.
+  // Returns whether there was anything to choose.
+  choose(n) {
+    const list = this.choices(n), { tiles, next, links } = this;
+    if (list.length < 2) return false;
+    const { sides, toe } = list[(this.choice(n) + 1) % list.length], known = new Set(tiles.map(({ id }) => id));
+    const tie = (a, side, on) => { const b = next[a][side]; if (b === null) return; tiles[a].ties[tiles[b].id] = tiles[b].ties[tiles[a].id] = on; };
+    for (const m of [n, ...next[n].filter((one) => one !== null)]) for (let side = 0; side < 4; side++) tie(m, side, Boolean(links[m][side] && !links[m][side].keys));
+    for (let side = 0; side < 4; side++) tie(n, side, sides.includes(side));
+    for (const id of Object.keys(tiles[n].ties)) if (!known.has(id)) delete tiles[n].ties[id];
+    Object.assign(tiles[n], { toe, turn: false });
+    return true;
   }
   radius(n, from, to) { return this.links[n][from]?.keys || this.links[n][to]?.keys ? TIGHT : WIDE; }
   length(n, from, to) { const r = this.radius(n, from, to); return to === back(from) ? CELL : 2 * (HALF - r) + (Math.PI / 2) * r; }

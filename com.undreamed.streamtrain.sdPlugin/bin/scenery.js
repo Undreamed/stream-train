@@ -1,11 +1,12 @@
 // Paints the landscape of one deck, including the strips hidden between the keys: grass, track, tunnels, signals and trains.
+import { GAP } from "./decks.js";
 import { CELL, DX, DY, HALF, locate } from "./network.js";
 import { chance, clamp, noise } from "./noise.js";
 import { Pixels } from "./pixels.js";
 import { Stack } from "./stack.js";
 
 const GRASS = [[44, 88, 42], [54, 102, 46], [66, 118, 52], [80, 134, 58], [98, 150, 66]];
-const GRAVEL = [[104, 96, 88], [120, 111, 101], [136, 127, 116], [152, 143, 131]], WOOD = [[84, 56, 36], [98, 66, 42]], STEEL = [208, 212, 220], RUST = [122, 98, 84];
+const GRAVEL = [[104, 96, 88], [120, 111, 101], [136, 127, 116], [152, 143, 131]], WOOD = [[84, 56, 36], [98, 66, 42]], STEEL = [208, 212, 220], UNSET = [58, 56, 66];
 const FLOWERS = [[250, 214, 84], [240, 240, 236], [226, 108, 98], [176, 140, 230]];
 const DARK = [15, 13, 18], IRON = [40, 40, 47], SHADE = [26, 26, 32];
 const STONES = [[116, 112, 116], [136, 131, 133], [154, 149, 149]], MORTAR = [92, 88, 94];
@@ -96,7 +97,7 @@ const THINGS = {
 const DECOR = ["tree", "fir", "bush", "rock", "flowers1", "flowers2", null], LOW = ["bush", "rock", "flowers3", "flowers4", null], CORNERS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
 export class Scenery {
   constructor({ cols, rows, key = 36 }) {
-    const gap = Math.round(key / 3), pitch = key + gap, w = cols * pitch - gap, h = rows * pitch - gap, k = pitch / CELL;
+    const gap = Math.round(key * GAP), pitch = key + gap, w = cols * pitch - gap, h = rows * pitch - gap, k = pitch / CELL;
     Object.assign(this, { cols, rows, key, pitch, w, h, k, pixels: new Pixels(w, h), ground: null, laid: "", things: [], lit: new Float32Array(w * h) });
     this.train = TRAIN.map((look) => new Stack(look, { reach: 11, height: 12, k }));
     this.gates = new Map();
@@ -119,10 +120,10 @@ export class Scenery {
       const along = (each) => { for (const [from, to, set] of pieces) { const r = net.radius(n, from, to), length = net.length(n, from, to); for (let s = 0; s <= length; s += 0.25) { const [x, y, a] = locate(from, to, s, r); each((v) => [Math.round(cx + (x - Math.sin(a) * v) * k), Math.round(cy + (y + Math.cos(a) * v) * k)], s, set); } } };
       const strip = (a, b, color) => (at, s, set) => { for (let v = a; v <= b; v += 0.5) { const [x, y] = at(v), c = color(x, y, s, set, v); if (c) ground.dot(x, y, c); } };
       for (let f = 0; f < 3; f++) { const [x, y] = [chance(`${tile.id}x${f}`) - 0.5, chance(`${tile.id}y${f}`) - 0.5]; ground.dot(cx + x * this.key, cy + y * this.key, FLOWERS[Math.floor(chance(`${tile.id}c${f}`) * 4)]); }
-      along(strip(-7.6, 7.6, (x, y, s, set, v) => (Math.abs(v) < 6.8 || chance(`${x}e${y}`) > 0.5 ? GRAVEL[Math.floor(chance(`${y}g${x}`) * 4)] : null)));
-      for (const layer of [false, true]) {
+      for (const layer of [false, true]) { // the way that is set lies on top of the other one
+        along((at, s, set) => { if (set === layer) strip(-7.6, 7.6, (x, y, on, is, v) => (Math.abs(v) < 6.8 || chance(`${x}e${y}`) > 0.5 ? GRAVEL[Math.floor(chance(`${y}g${x}`) * 4)] : null))(at, s, set); });
         along((at, s, set) => { if (set === layer && s % 6 >= 2 && s % 6 < 4) strip(-6, 6, (x, y) => WOOD[Math.floor(chance(`${x}w${y}`) * 2)])(at, s, set); });
-        along((at, s, set) => { if (set === layer) for (const v of [-3.5, 3.5]) ground.dot(...at(v), set ? STEEL : RUST); });
+        along((at, s, set) => { if (set === layer) for (const v of [-3.5, 3.5]) ground.dot(...at(v), set ? STEEL : UNSET); });
       }
       for (const side of sides) if (net.links[n][side].keys) this.tunnel(side, gateOf(net, n, side), cx, cy);
       // Corners that neither a curve nor a hill needs

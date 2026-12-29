@@ -10,4 +10,5 @@ test("everything the demo page loads runs in a browser", () => {
   };
   follow(new URL("../demo/demo.js", import.meta.url));
   assert.ok(seen.size > 2);
+  assert.ok([...seen].some((one) => one.endsWith("/bin/decks.js")), "deck sizes and the gap between keys come from the plugin, or moving things jump");
 });

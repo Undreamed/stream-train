@@ -44,21 +44,45 @@ test("pages: neighbors connect directly, others by tunnel, and only within one p
   assert.equal(whole(single), 2);
   assert.equal(single.link("0:4", 0, RIGHT).to, "0:3,0");
 });
-test("switches: straight on or into the branch, and from the branch to either side", () => {
+test("tracks side by side stay apart, but a branch still connects", () => {
+  const { net, sides } = build(["#####", "#####"]);
+  assert.deepEqual([0, 1, 2, 3, 4].map((x) => sides(x, 0)), [[RIGHT, DOWN], [RIGHT, LEFT], [RIGHT, LEFT], [RIGHT, LEFT], [DOWN, LEFT]]);
+  assert.ok(net.links.flat().every((one) => !one?.keys) && whole({ net }) === 1);
+  assert.deepEqual(build(["###", "###", "###"]).sides(1, 1), [RIGHT, LEFT]);
+  assert.equal(build(["#####", "..#.."]).sides(2, 0).length, 3);
+});
+test("switches: from the toe straight on or into the branch, and always back to the toe", () => {
   const { net, n } = build(["###", ".#.", ".#."]), at = n(1, 0);
-  assert.ok(net.isSwitch(at) && net.stem(at) === DOWN);
+  assert.ok(net.isSwitch(at));
+  assert.deepEqual(net.fork(at), { toe: RIGHT, ways: [LEFT, DOWN] });
   assert.deepEqual([RIGHT, LEFT, DOWN].map((side) => net.exit(at, side)), [LEFT, RIGHT, RIGHT]);
   net.tiles[at].turn = true;
-  assert.deepEqual([RIGHT, LEFT, DOWN].map((side) => net.exit(at, side)), [DOWN, DOWN, LEFT]);
+  assert.deepEqual([RIGHT, LEFT, DOWN].map((side) => net.exit(at, side)), [DOWN, RIGHT, RIGHT]);
+  net.tiles[at].toe = DOWN;
+  assert.deepEqual(net.fork(at), { toe: DOWN, ways: [RIGHT, LEFT] });
   const cross = build([".#.", "###", ".#."]);
   assert.deepEqual([0, 1, 2, 3].map((side) => cross.net.exit(cross.n(1, 1), side)), [2, 3, 0, 1]);
+});
+test("choosing: every possible connection comes once, then it starts over, and only what touches the tile changes", () => {
+  for (const [rows, x, y, many] of [[["###", ".#."], 1, 0, 6], [[".#.", "###", ".#."], 1, 1, 15], [["#####", "#####"], 2, 0, 6], [["##", "##"], 0, 0, 3], [["##"], 0, 0, 2]]) {
+    const one = build(rows), at = one.n(x, y), look = (net) => JSON.stringify([net.sides(at).filter((side) => !net.links[at][side].keys), net.isSwitch(at) ? net.fork(at) : null]), first = look(one.net), seen = new Set();
+    const others = (net) => JSON.stringify(net.live.filter((n) => n !== at && !net.next[at].includes(n)).map((n) => net.sides(n).filter((side) => !net.links[n][side].keys))), rest = others(one.net);
+    assert.equal(one.net.choices(at).length, many, rows.join(" "));
+    for (let i = 0; i < many; i++) { assert.ok(one.net.choice(at) >= 0); seen.add(look(one.net)); assert.ok(one.net.choose(at)); one.railway.lay(); one.net = one.railway.net; assert.equal(others(one.net), rest); }
+    assert.equal(seen.size, many, rows.join(" "));
+    assert.equal(look(one.net), first);
+  }
+  const alone = build(["#"]);
+  assert.equal(alone.net.choose(0), false);
 });
 test("whatever is laid, every side has a partner that points back, and there is always a way on", () => {
   let seed = 7;
   const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let round = 0; round < 400; round++) {
     const pages = Array.from({ length: 1 + (round % 3) }, () => Array.from({ length: 3 }, () => Array.from({ length: 5 }, () => (chance() < 0.15 + (round % 8) / 10 ? "#" : ".")).join("")));
-    const { net } = build(pages, { books: pages.map(() => (round % 5 ? "A" : null)), single: round % 7 === 0 });
+    const { railway } = build(pages, { books: pages.map(() => (round % 5 ? "A" : null)), single: round % 7 === 0 });
+    for (let i = round % 6; i && railway.net.live.length; i--) railway.reshape(railway.net.live[Math.floor(chance() * railway.net.live.length)]);
+    const { net } = railway;
     for (const n of net.live) {
       const sides = net.sides(n);
       assert.ok(sides.length >= 2, pages.join(" "));

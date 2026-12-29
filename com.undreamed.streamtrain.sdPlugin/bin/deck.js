@@ -1,11 +1,11 @@
 // One device: which tiles it shows, the steam in the air, and the picture for every key.
+import { isLarge } from "./decks.js";
 import { DX, DY, locate } from "./network.js";
 import { chance } from "./noise.js";
 import { Watch } from "./places.js";
 import { Scenery, gateOf } from "./scenery.js";
 
 const HOURS = { day: 12, dusk: 19.3, night: 23 };
-const LARGE = new Set([2, 7, 13]); // device types with 96 pixel keys, all others get 72
 const LIVES = 1.5, RISES = 9, CHIMNEY = 5.8; // seconds, units per second, and how far in front of the middle
 
 export class Deck {
@@ -15,7 +15,7 @@ export class Deck {
   last = 0;
   count = 0;
 
-  constructor({ cols, rows, type }) { Object.assign(this, { cols, rows, scale: 2, scenery: new Scenery({ cols, rows, key: LARGE.has(type) ? 48 : 36 }) }); }
+  constructor({ cols, rows, type }) { Object.assign(this, { cols, rows, scale: 2, scenery: new Scenery({ cols, rows, key: isLarge(type) ? 48 : 36 }) }); }
   // Returns the tiles that are new, or null if nothing had to be sorted
   sort(railway, remember) {
     const found = this.watch.sort(railway.places, { cols: this.cols, remember });

@@ -29,6 +29,8 @@ export function scene(name, rows, seconds, { light = "day", prepare = () => {}, 
 if (process.argv[1]?.endsWith("pictures.js")) {
   scene("1-round", ["#####", "#...#", "#####"], 5.5);
   scene("2-tunnel", ["##.##", "#...#", "##.##"], 3.2);
+  scene("0-side-by-side", ["#####", "#####"], 4);
+  for (let i = 1; i < 7; i++) scene(`s${i}`, ["###", ".#."], 0.1, { prepare: (railway) => { for (let k = 0; k < i; k++) railway.reshape(1); } });
   scene("3-switch", ["#####", "#.#.#", "#####"], 4, { prepare: (railway) => { railway.tiles[2].turn = true; for (const n of [3, 6, 9]) railway.tiles[n].halt = true; } });
   scene("4-night", ["##.##", "#...#", "##.##"], 4.2, { light: "night" });
   scene("5-ends", [".#...", ".#.##", "....."], 2.5);

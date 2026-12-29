@@ -14,18 +14,19 @@ Eine Pixel-Modelleisenbahn quer über dein Stream Deck. Leg Gleise zwischen dein
 2. In der Stream-Deck-Software in der Aktionsliste nach **St(r)eam Train** suchen.
 3. **Gleis** auf ein paar Tasten ziehen, nebeneinander oder mit Lücken.
 
-Braucht Windows 10 oder neuer und Stream Deck 7.1 oder neuer. Bisher nur am nachgestellten Deck und im Browser getestet.
+Braucht Windows 10 oder neuer und Stream Deck 7.1 oder neuer. Entwickelt und getestet mit Version 8.0 und einem Deck mit 15 Tasten. Andere Größen sollten gehen, ich besitze sie aber nicht.
 
 ## So funktioniert es
 
-- **Gleise verbinden sich von selbst.** Was sich berührt, wird zu Geraden, Kurven, Weichen oder Kreuzungen, auch vom rechten Rand einer Seite zum linken Rand der nächsten.
+- **Gleise verbinden sich von selbst.** Was sich berührt, wird zu Geraden, Kurven, Weichen oder Kreuzungen, auch vom rechten Rand einer Seite zum linken Rand der nächsten. Gleise, die nebeneinander her laufen, bleiben getrennt.
+- **Du bestimmst, wohin es geht.** Halte eine Taste, und ihr Gleis nimmt die nächste mögliche Verbindung an: Gerade, Kurve oder Weiche, abzweigend von jedem Ende. Weiter halten schaltet weiter. Die Nachbarn ziehen von selbst nach.
 - **Offene Enden graben Tunnel.** Ein Ende sucht geradeaus nach einem anderen offenen Ende, dann um die Ecke, dann irgendwo auf der Seite, dann auf anderen Seiten desselben Profils. Gibt es keins, führt der Tunnel zum anderen Ende der eigenen Strecke. Der Zug bleibt also nie stecken.
 - **Ein Zug je Strecke.** Er fährt weiter, während du auf einer anderen Seite bist.
 
 | Antippen | Was passiert |
 | --- | --- |
 | Den Zug | Er hält an oder fährt weiter. |
-| Eine Weiche | Sie stellt sich um. Die hellen Schienen zeigen, wohin es geht. |
+| Eine Weiche | Sie stellt sich um. Die hellen Schienen zeigen, wohin es geht. Das zählt für Züge, die vom einzelnen Ende kommen, alle anderen fahren einfach durch. |
 | Jedes andere Gleis | Ein Signal erscheint, und der Zug hält dort, wenn er das nächste Mal vorbeikommt. Noch einmal tippen nimmt es weg. Führen die Weichen nicht dorthin, hält der Zug stattdessen an oder fährt weiter. |
 ## Einstellungen
 
@@ -33,6 +34,7 @@ Klick in der Stream-Deck-Software eine der Kacheln an.
 
 | Einstellung | Wirkung |
 | --- | --- |
+| **Kurz tippen** | Bedient die Bahn, und Halten baut. Oder umgekehrt, praktisch beim Bauen. |
 | **Tempo** | Etwa 2,4, 4 oder 1,3 Sekunden je Taste. |
 | **Zeit im Tunnel** | Höchstens 4 Sekunden, immer 1 Sekunde, oder so lange, wie der Weg wirklich ist. |
 | **Strecke** | Über alle Seiten, oder jede Seite für sich mit eigenem Zug. |

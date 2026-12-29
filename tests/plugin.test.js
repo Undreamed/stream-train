@@ -50,6 +50,36 @@ describe("plugin", { concurrency: 4 }, () => {
     await deck.until(() => deck.images.get(free) !== picture, "the signal");
     assert.ok(deck.saved.railway.tiles.some(({ halt }) => halt) && !trains(deck)[0].stands);
   });
+  test("holding changes the connections, again and again, and the setting swaps tapping and holding", async () => {
+    await using one = await open({ settings: day }); const { deck } = one, ties = () => JSON.stringify(deck.saved.railway.tiles.map((tile) => [tile.ties, tile.toe]));
+    const block = ["0,0", "1,0", "2,0", "0,1", "1,1", "2,1"];
+    deck.show(...block);
+    await deck.until(() => deck.images.size === 6);
+    await wait(300);
+    const before = ties();
+    deck.press("1,0");
+    await wait(200);
+    assert.equal(ties(), before);
+    deck.down("1,0");
+    await deck.until(() => ties() !== before, "the first change");
+    const first = ties();
+    await deck.until(() => ties() !== first, "the second change");
+    deck.up("1,0");
+    const second = ties();
+    await wait(1100);
+    assert.equal(ties(), second, "goes on after letting go");
+    await deck.page({ set: { press: "build" } });
+    deck.press("1,0");
+    await deck.until(() => ties() !== second, "a change by tapping");
+    const third = ties(), state = () => JSON.stringify([deck.saved.railway.tiles.map(({ halt, turn }) => [halt, turn]), trains(deck).map(({ stands }) => stands)]), was = state();
+    deck.down("1,0");
+    await deck.until(() => state() !== was, "using it by holding");
+    const used = state();
+    await wait(1100);
+    deck.up("1,0");
+    await wait(150);
+    assert.deepEqual([ties(), state()], [third, used]);
+  });
   test("a restart and a page flip forget nothing", async () => {
     let saved, kept;
     { await using one = await open({ settings: day }); const { deck } = one; deck.show(...ROUND, "1,1"); await deck.until(() => deck.saved.railway?.tiles.length === 9); await wait(300); deck.press("1,0"); await wait(200); saved = structuredClone(deck.saved); kept = new Map(deck.kept); }

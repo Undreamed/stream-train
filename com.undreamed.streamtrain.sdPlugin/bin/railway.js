@@ -9,7 +9,7 @@ const PICKUP = 1.2, STEP = 0.025, CREEP = 1.5, SIGHT = 130, AWAY = 24 * 3600; //
 
 export class Railway {
   constructor(saved = null, now = Date.now()) {
-    this.places = new Places({ ...Places.clean({ tiles: saved?.tiles, pages: saved?.pages }, ({ turn, halt }) => ({ turn: turn === true, halt: halt === true }), now), create: () => ({ turn: false, halt: false }) });
+    this.places = new Places({ ...Places.clean({ tiles: saved?.tiles, pages: saved?.pages }, (raw) => ({ ...Network.clean(raw), halt: raw.halt === true }), now), create: () => ({ ...Network.fresh(), halt: false }) });
     this.at = Math.min(now, Number(saved?.at) || now);
     Object.assign(this, { speed: SPEEDS.cozy, tunnel: "fitting", single: false, trains: [], known: "" });
     this.saved = (Array.isArray(saved?.trains) ? saved.trains : []).map((one) => ({ n: this.tiles.findIndex(({ id }) => id === one?.tile), from: one?.from, to: one?.to, s: Number(one?.s) || 0, stands: one?.stands === true, v: 0 }));
@@ -25,7 +25,7 @@ export class Railway {
   }
   // Lays the track again if any tile or page changed. Returns whether it did.
   lay() {
-    const { tiles, places: { pages }, single } = this, known = JSON.stringify([single, tiles.map(({ gone, page, col, row }) => (gone ? 0 : [page, col, row])), Object.entries(pages).map(([id, { cols, left, right, book, leaf }]) => [id, cols, left, right, book, leaf])]);
+    const { tiles, places: { pages }, single } = this, known = JSON.stringify([single, tiles.map(({ gone, page, col, row, ties, toe }) => (gone ? 0 : [page, col, row, ties, toe])), Object.entries(pages).map(([id, { cols, left, right, book, leaf }]) => [id, cols, left, right, book, leaf])]);
     if (known === this.known) return false;
     const net = new Network(this.places, { single }), taken = new Set(), trains = [];
     Object.assign(this, { known, net });
@@ -130,8 +130,10 @@ export class Railway {
     }
   }
 
-  // A finger on tile n. Returns what happened: "stop", "go", "switch", "halt" (stop here next time), "clear", or null
-  touch(n) {
+  // Gives tile n the next of its possible connections. Returns whether there is more than one
+  reshape(n) { return this.net.choose(n) && this.lay(); }
+  // Uses what is on tile n. Returns what happened: "stop", "go", "switch", "halt" (stop here next time), "clear", or null
+  operate(n) {
     const tile = this.tiles[n], here = this.trainOn(n), train = here ?? this.trains.find((one) => this.net.part[one.n] === this.net.part[n]);
     const flip = () => ((train.stands = !train.stands) ? "stop" : "go");
     if (!train) return null;

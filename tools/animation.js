@@ -4,9 +4,9 @@ import { once } from "node:events";
 import { T, build } from "../tests/lay.js";
 import { FOLDER, at } from "./folder.js";
 
-const { Deck } = await import(`../${FOLDER}/bin/deck.js`);
-const ROWS = ["##.##", "#...#", "#####"], NIGHT = 21; // the last round is by night
-const FPS = 12, COLS = 5, KEY = 72, PITCH = 88, EDGE = 24, W = COLS * PITCH - 16 + EDGE * 2, H = ROWS.length * PITCH - 16 + EDGE * 2;
+const { Deck } = await import(`../${FOLDER}/bin/deck.js`), { GAP } = await import(`../${FOLDER}/bin/decks.js`);
+const ROWS = ["##.##", "#...#", "#####"], NIGHT = 16; // the last round is by night
+const FPS = 20, COLS = 5, KEY = 72, PITCH = KEY * (1 + GAP), EDGE = 24, W = COLS * PITCH - KEY * GAP + EDGE * 2, H = ROWS.length * PITCH - KEY * GAP + EDGE * 2;
 const { railway, n } = build(ROWS, { settings: { speed: "fast" } }), deck = new Deck({ cols: COLS, rows: ROWS.length, type: 0 }), [train] = railway.trains;
 railway.tiles.forEach((tile, i) => (tile.id = `film${i}`));
 deck.tiles = new Map(ROWS.flatMap((row, y) => [...row].flatMap((one, x) => (one === "#" ? [[x + y * COLS, n(x, y)]] : []))));
@@ -14,11 +14,11 @@ const ffmpeg = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "rawvideo", "-
 const corner = (x, y) => { const r = 9, dx = Math.max(r - x, x - (KEY - 1 - r), 0), dy = Math.max(r - y, y - (KEY - 1 - r), 0); return dx * dx + dy * dy > r * r; };
 const halt = n(2, 2);
 let waited = 0;
-for (let frame = 0; frame < 34 * FPS; frame++) {
+for (let frame = 0; frame < 25 * FPS; frame++) {
   const t = frame / FPS;
   railway.advance(T + t * 1000);
-  if (frame === FPS * 3) railway.touch(halt);
-  if (train.stands && ++waited === FPS * 2) railway.touch(train.n);
+  if (frame === FPS * 3) railway.operate(halt);
+  if (train.stands && ++waited === FPS * 2) railway.operate(train.n);
   deck.paint(railway, { light: t < NIGHT ? "day" : "night" }, t);
   const picture = Buffer.alloc(W * H * 3, 26);
   for (let i = 0; i < COLS * ROWS.length; i++) {

@@ -10,6 +10,8 @@ const { UUID } = JSON.parse(readFileSync(new URL("../manifest.json", import.meta
 const FPS = { cozy: 20, slow: 15, fast: 30 }, CALM = 8, STANDS = 8, ELSEWHERE = 10; // frames per second: moving, reduced motion, only steam, and nothing to see here right now
 const IN_FLIGHT = 2, LOST = 2000, RECOUNT = 60e3; // frames on the way before new ones are skipped, and when a reply counts as lost
 
+const HOLD = 500, AGAIN = 900; // milliseconds until a press is a long one, and until it counts once more
+
 const LOG = new URL("../logs/plugin.log", import.meta.url);
 mkdirSync(new URL("./", LOG), { recursive: true });
 writeFileSync(LOG, "");
@@ -94,6 +96,18 @@ function answer({ action, context, payload }) {
   } } });
 }
 
+// --- Fingers: a short tap uses the railway and a long press builds, or the other way round ---
+// Returns whether holding on should do it again
+function act({ home, col, row }, long) {
+  const n = home.deck.tiles.get(col + row * home.deck.cols), builds = long === (settings.press === "operate");
+  if (!railway || n === undefined) return false;
+  railway.advance(Date.now());
+  const done = builds ? railway.reshape(n) : railway.operate(n);
+  if (done) store();
+  for (const one of decks.values()) tick(one);
+  return builds && done;
+}
+
 // --- Messages from Stream Deck ---
 const placed = (home) => home.deck.watch.placed([...home.keys].map(([context, { col, row, settings: own }]) => ({ context, col, row, settings: own })));
 const handlers = {
@@ -120,6 +134,7 @@ const handlers = {
   willDisappear({ context }) {
     const key = keys.get(context);
     if (!key) return;
+    clearTimeout(key.timer);
     keys.delete(context);
     key.home.keys.delete(context);
     if (key.home.keys.size) return placed(key.home);
@@ -128,11 +143,17 @@ const handlers = {
     key.home.deck.close();
   },
   keyDown({ context }) {
-    const { home, col, row } = keys.get(context) ?? {}, n = home?.deck.tiles.get(col + row * home.deck.cols);
-    if (!railway || n === undefined) return;
-    railway.advance(Date.now());
-    if (railway.touch(n)) store();
-    tick(home);
+    const key = keys.get(context);
+    if (!key) return;
+    const long = () => { key.long = true; key.timer = act(key, true) ? setTimeout(long, AGAIN) : null; };
+    clearTimeout(key.timer);
+    Object.assign(key, { down: true, long: false, timer: setTimeout(long, HOLD) });
+  },
+  keyUp({ context }) {
+    const key = keys.get(context);
+    clearTimeout(key?.timer);
+    if (key?.down && !key.long) act(key, false);
+    if (key) key.down = false;
   },
   sendToPlugin: answer,
 };

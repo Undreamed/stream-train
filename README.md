@@ -14,18 +14,19 @@ A pixel-art model railway across the keys of your Stream Deck. Put track between
 2. In the Stream Deck app, look for **St(r)eam Train** in the action list.
 3. Drag **Track** onto a few keys, next to each other or with gaps.
 
-Needs Windows 10 or later and Stream Deck 7.1 or later. So far it has only been tested on a simulated deck and in the browser.
+Needs Windows 10 or later and Stream Deck 7.1 or later. Developed and tested on version 8.0 with a 15-key deck. Other sizes should work, but I don't own them.
 
 ## How it works
 
-- **Track connects by itself.** Tiles that touch become straights, curves, switches or crossings, also from the right edge of one page to the left edge of the next.
+- **Track connects by itself.** Tiles that touch become straights, curves, switches or crossings, also from the right edge of one page to the left edge of the next. Tracks running side by side stay apart.
+- **You decide where it leads.** Hold a key and its track takes the next possible connection: straight, curve or switch, branching from either end. Keep holding for more. Neighbors follow by themselves.
 - **Open ends dig tunnels.** An end looks straight ahead for another open end, then around the corner, then anywhere on the page, then on other pages of the same profile. If there is none, the tunnel leads back to the other end of its own track. So the train never gets stuck.
 - **One train per railway.** It keeps going while you are on another page.
 
 | Tap | What happens |
 | --- | --- |
 | The train | It stops, or goes on. |
-| A switch | It changes direction. The bright rails show which way is set. |
+| A switch | It changes direction. The bright rails show which way is set. That matters for trains coming from the single end, all others just pass. |
 | Any other track | A signal goes up, and the train stops there the next time it comes by. Tap again to take the signal away. If the switches do not lead there, the train stops or goes on instead. |
 ## Settings
 
@@ -33,6 +34,7 @@ Click any of the tiles in the Stream Deck app.
 
 | Setting | What it does |
 | --- | --- |
+| **Short tap** | Uses the railway, and holding builds. Or the other way round, which is handy while building. |
 | **Speed** | About 2.4, 4 or 1.3 seconds per key. |
 | **Time in tunnels** | At most 4 seconds, always 1 second, or as long as the way really is. |
 | **Route** | Across all pages, or every page for itself with its own train. |

@@ -17,32 +17,32 @@ test("tap the train: it stops within a moment, tap again: it goes on", () => {
   const { railway } = build(["#####"]), [train] = railway.trains;
   drive(railway, 3);
   assert.ok(Math.abs(train.v - SPEEDS.cozy) < 0.01);
-  assert.equal(railway.touch(train.n), "stop");
+  assert.equal(railway.operate(train.n), "stop");
   drive(railway, 1);
   const { n, s } = train;
   drive(railway, 5);
   assert.deepEqual([train.v, train.n, train.s], [0, n, s]);
-  assert.equal(railway.touch(train.n), "go");
+  assert.equal(railway.operate(train.n), "go");
   drive(railway, 2);
   assert.ok(train.v > 0 && (train.n !== n || train.s !== s));
 });
 test("tap free track: the train brakes gently, stops in the middle of that tile, and the signal is gone", () => {
   const { railway, n } = build(["#####", "#...#", "#####"]), goal = n(4, 2), [train] = railway.trains;
   drive(railway, 2);
-  assert.equal(railway.touch(goal), "halt");
+  assert.equal(railway.operate(goal), "halt");
   let hardest = 0, v = train.v;
   drive(railway, 40, (one) => { hardest = Math.max(hardest, v - one.v); v = one.v; });
   assert.ok(train.stands && train.n === goal && train.s === train.length / 2 && !railway.tiles[goal].halt);
   assert.ok(hardest < SPEEDS.cozy * 0.15, `brakes by ${hardest} in one step`);
-  assert.equal(railway.touch(goal), "go");
+  assert.equal(railway.operate(goal), "go");
 });
 test("a signal can be taken away, and a waiting train sets off for a new one", () => {
   const { railway, n } = build(["#####", "#...#", "#####"]), [train] = railway.trains;
   const free = [0, 1, 2, 3, 4].map((x) => n(x, 2)).find((one) => !railway.cars(train).some((car) => car.n === one));
-  assert.deepEqual([railway.touch(free), railway.touch(free)], ["halt", "clear"]);
-  railway.touch(train.n);
+  assert.deepEqual([railway.operate(free), railway.operate(free)], ["halt", "clear"]);
+  railway.operate(train.n);
   drive(railway, 2);
-  assert.equal(railway.touch(free), "halt");
+  assert.equal(railway.operate(free), "halt");
   drive(railway, 40);
   assert.ok(train.stands && train.n === free);
 });
@@ -51,8 +51,8 @@ test("track the switches do not lead to: tapping stops the train instead", () =>
   Object.assign(train, railway.piece(n(0, 0), 2), { s: 10 }); // round the outside, clockwise
   train.trail = railway.behind(train);
   assert.equal(railway.reaches(train, n(2, 1)), false);
-  assert.equal(railway.touch(n(2, 1)), "stop");
-  assert.equal(railway.touch(n(2, 0)), "switch");
+  assert.equal(railway.operate(n(2, 1)), "stop");
+  assert.equal(railway.operate(n(2, 2)), "switch"); // the one it meets at the toe
   assert.equal(railway.reaches(train, n(2, 1)), true);
 });
 test("tunnels take as long as chosen", () => {
@@ -71,14 +71,26 @@ test("watched or not, the train ends up in the same place, and signals count eit
   const [[a], [b]] = [one.trains, two.trains];
   assert.ok(a.n === b.n ? Math.abs(a.s - b.s) < 1 : Math.min(a.s, b.s) < 1, `${a.n} ${a.s}, ${b.n} ${b.s}`);
   const goal = three.net.live.find((n) => !three.trainOn(n) && n !== three.trains[0].n);
-  three.touch(goal);
+  three.operate(goal);
   three.advance(three.at + 3600e3);
   assert.ok(three.trains[0].stands && three.trains[0].n === goal);
+});
+test("changing connections: the train stays on its tile, survives a restart, and a new neighbor joins in", () => {
+  const { railway, n } = build(["#####", "#####"]), at = n(2, 0);
+  assert.ok(railway.reshape(at) && railway.net.isSwitch(at));
+  const again = new Railway(JSON.parse(JSON.stringify(railway)), railway.at);
+  again.configure({}, railway.at);
+  assert.deepEqual(again.net.links, railway.net.links);
+  for (let i = 0; i < 60; i++) {
+    railway.reshape((i * 7) % 10);
+    drive(railway, 1, () => { for (const train of railway.trains) assert.ok(railway.net.links[train.n][train.from] && railway.net.links[train.n][train.to]); });
+    assert.equal(railway.trains.length, new Set(railway.net.live.map((one) => railway.net.part[one])).size);
+  }
 });
 test("a restart forgets nothing, and nonsense in the saved state does no harm", () => {
   const { railway, n } = build(["#####", "#.#.#", "#####"]);
   drive(railway, 7);
-  railway.touch(n(2, 0));
+  railway.operate(n(2, 0));
   const again = new Railway(JSON.parse(JSON.stringify(railway)), railway.at);
   again.configure({}, railway.at);
   const [a, b] = [railway.trains[0], again.trains[0]];
@@ -105,7 +117,7 @@ test("changing the track: the train stays if its tile stays, otherwise a new one
   railway.places.link();
   railway.lay();
   assert.equal(railway.trains.length, 0);
-  assert.equal(railway.touch(n(0, 0)), null);
+  assert.equal(railway.operate(n(0, 0)), null);
 });
 test("between two pages the train shows up on both", () => {
   const { railway, n } = build([["...##"], ["##..."]], { books: ["A", "A"] }), both = new Set();
