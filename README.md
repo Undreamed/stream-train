@@ -8,7 +8,7 @@ A pixel-art model railway across the keys of your Stream Deck. Put track between
 
 **[Try it in your browser](https://undreamed.github.io/stream-train/demo/)**, no Stream Deck needed. · [Deutsche Version](README.de.md)
 
-> **Vibe coded.** The ideas and the testing are human, the code was written by Claude. It is a hobby project: it works on my desk, and I promise nothing beyond that.
+> **Vibe coded.** The ideas and the testing are human, the code was written by Claude. It is a free hobby project. Found a bug or have an idea? [Open an issue](../../issues).
 
 ## Install
 
@@ -16,7 +16,9 @@ A pixel-art model railway across the keys of your Stream Deck. Put track between
 2. In the Stream Deck app, look for **St(r)eam Train** in the action list.
 3. Drag **Track** onto a few keys, next to each other or with gaps.
 
-Needs Windows 10 or later and Stream Deck 7.1 or later. Developed and tested on version 8.0 with a 15-key deck. Other sizes should work, but I don't own them.
+Made for every Stream Deck with keys, from Mini to XL: lay as much or as little track as you like. Needs Windows 10 or later and Stream Deck 7.1 or later.
+
+All sizes go through automatic tests, the 15-key model has also been tried by hand.
 
 ## How it works
 

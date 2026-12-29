@@ -8,7 +8,7 @@ Eine Pixel-Modelleisenbahn quer über dein Stream Deck. Leg Gleise zwischen dein
 
 **[Im Browser ausprobieren](https://undreamed.github.io/stream-train/demo/#de)**, auch ohne Stream Deck. · [English version](README.md)
 
-> **Vibe coded.** Ideen und Tests sind von einem Menschen, den Code hat Claude geschrieben. Es ist ein Hobbyprojekt: Auf meinem Schreibtisch läuft es, mehr verspreche ich nicht.
+> **Vibe coded.** Ideen und Tests sind von einem Menschen, den Code hat Claude geschrieben. Es ist ein kostenloses Hobbyprojekt. Fehler gefunden oder eine Idee? [Schreib ein Issue](../../issues).
 
 ## Installieren
 
@@ -16,7 +16,9 @@ Eine Pixel-Modelleisenbahn quer über dein Stream Deck. Leg Gleise zwischen dein
 2. In der Stream-Deck-Software in der Aktionsliste nach **St(r)eam Train** suchen.
 3. **Gleis** auf ein paar Tasten ziehen, nebeneinander oder mit Lücken.
 
-Braucht Windows 10 oder neuer und Stream Deck 7.1 oder neuer. Entwickelt und getestet mit Version 8.0 und einem Deck mit 15 Tasten. Andere Größen sollten gehen, ich besitze sie aber nicht.
+Für jedes Stream Deck mit Tasten, vom Mini bis zum XL: Leg so viele oder so wenige Gleise, wie du magst. Braucht Windows 10 oder neuer und Stream Deck 7.1 oder neuer.
+
+Alle Größen laufen durch automatische Tests, das Modell mit 15 Tasten ist auch von Hand ausprobiert.
 
 ## So funktioniert es
 

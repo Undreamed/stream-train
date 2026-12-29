@@ -51,7 +51,7 @@ const films = {
       return t >= 25 ? null : t < 16 ? "day" : "night";
     } });
   },
-  // Bends, a crossing and many tunnels, laid by the user. One lap from stop to stop, so it repeats without a jump
+  // A longer line with bends, a crossing and tunnels. One lap from stop to stop, so it repeats without a jump
   async tour() {
     const stop = [2, 0];
     let away = false, waited = 0;
