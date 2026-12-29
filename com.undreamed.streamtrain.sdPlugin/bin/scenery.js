@@ -51,32 +51,45 @@ const coach = ([low, high]) => (u, v, z) => {
 const TRAIN = [engine, coach([[30, 70, 116], [48, 102, 158]]), coach([[34, 90, 66], [54, 126, 90]])];
 
 // --- Tunnels: a mound that grows out of the same lawn, with a stone gate set into it ---
-// How far the gate is from the middle of the key: close enough to show the mound, but a curve or a second gate opposite needs some room
+// Where the gate stands, seen from the middle of the key: { x, y, angle: the way in, kind }. In a curve it stands across the track before the bend is
+// finished, the rest of the bend is under the mound. So a curve into a tunnel is as wide as any other.
+const gates = new WeakMap();
 export function gateOf(net, n, side) {
-  const across = net.links[n][(side + 2) % 4], roomy = across && !across.keys && net.sides(n).length === 2;
-  return side === 2 ? 11 : side === 0 ? (roomy ? 2 : 6) : across?.keys ? 9 : 6;
+  if (!gates.has(net)) gates.set(net, new Map());
+  const known = gates.get(net), id = n * 4 + side;
+  if (known.has(id)) return known.get(id);
+  const from = net.sides(n).find((one) => one !== side), bends = from !== (side + 2) % 4, second = Boolean(net.links[n][from].keys), r = net.radius(n, from, side);
+  const far = side === 2 ? 11 : side === 0 ? (bends ? 4.5 : second ? 6 : 2) : bends || second ? 9 : 6; // close enough to show the mound. Upwards even closer, or the arch would be cut off
+  let s = 0;
+  while (s < CELL) { const [x, y] = locate(from, side, s, r); if (x * DX[side] + y * DY[side] >= far) break; s += 0.1; }
+  const [x, y, angle] = locate(from, side, s, r), gate = { x, y, angle, kind: side === 2 ? "behind" : side === 0 && !bends ? "front" : "turned" };
+  known.set(id, gate);
+  return gate;
 }
+// Is a spot, seen from the middle of the key, already inside?
+export const isInside = (gate, x, y, tolerance = 0) => (x - gate.x) * Math.cos(gate.angle) + (y - gate.y) * Math.sin(gate.angle) > tolerance;
 const SUN = [-0.42, -0.62, 0.66], EDGE = 0.16; // light from the upper left, and how much of the foot of a mound fades into the lawn
 const stone = (a, z) => (z % 3 < 0.9 || (a + (Math.floor(z / 3) % 2) * 2 + 40) % 4 < 0.9 ? MORTAR : STONES[Math.floor(chance(`${Math.round(a / 2)} ${Math.floor(z / 3)}`) * 3)]);
-// The outline as seen on the key, in units from its middle: a mound to the right or left, behind the gate, or in front of the viewer
-const moundOf = (side, gate) => (side === 0 ? { x: 0, y: -gate - 9.5, rx: 18, ry: 12 } : side === 2 ? { x: 0, y: gate + 3, rx: 16.5, ry: 16.5 } : { x: side === 1 ? gate + 8 : -gate - 8, y: -2.8, rx: 14.5, ry: 14.6 });
-// One spot of a gate: a color, null for nothing, or a number for how dark the way into the tunnel is there
-function gateAt(side, gate, x, y) {
-  if (side === 0) { // from the front
-    const o = Math.abs(x), z = -gate - y, arch = (r) => 5.2 + Math.sqrt(Math.max(0, r * r - o * o)) * 1.02;
+// The outline as seen on the key: a mound around the gate, or in front of the viewer
+const moundOf = ({ x, y, angle, kind }) => (kind === "front" ? { x, y: y - 9.5, rx: 18, ry: 12 } : kind === "behind" ? { x, y: y + 3, rx: 16.5, ry: 16.5 } : { x: x + Math.cos(angle) * 8, y: y + Math.sin(angle) * 6 - 2.8, rx: 14.5, ry: 14.6 });
+// One spot of a gate, seen from its foot: a color, null for nothing, or a number for how dark the way into the tunnel is there
+function gateAt({ kind, angle }, x, y) {
+  if (kind === "front") {
+    const o = Math.abs(x), z = -y, arch = (r) => 5.2 + Math.sqrt(Math.max(0, r * r - o * o)) * 1.02;
     if (z < 0 || o > 9.4 || z > 14.6 - Math.max(0, o - 4) ** 2 * 0.16) return null;
     if (o < 5.8 && z < arch(5.8)) return clamp(0.45 + z * 0.14);
     if (o < 7.8 && z < arch(7.8)) return o < 1 ? STONES[2] : z > 5 ? (Math.floor((Math.atan2(z - 5.2, x) / Math.PI) * 9) % 2 ? STONES[2] : STONES[1]) : z % 3 < 0.9 ? MORTAR : STONES[2];
     return stone(x, z);
   }
-  if (side === 2) { // from behind only the top of the wall is left
-    const o = Math.abs(x), top = moundOf(side, gate), rim = y - (top.y - top.ry * Math.sqrt(Math.max(0, 1 - (x / top.rx) ** 2)));
+  if (kind === "behind") { // only the top of the wall is left
+    const o = Math.abs(x), rim = y - 3 + 16.5 * Math.sqrt(1 - Math.min(1, o / 16.5) ** 2);
     return o > 9 || rim < -0.6 || rim > 2.4 ? null : rim > 1.7 || (x + 40) % 3.6 < 0.8 ? MORTAR : STONES[Math.floor(chance(`${Math.floor((x + 40) / 3.6)}t`) * 2) + 1];
   }
-  const u = (side === 1 ? x : -x) - gate - 0.6, v = y + 4.4, hole = Math.hypot(u / 3.5, v / 8.8), rim = Math.hypot(u / 5.5, v / 11.1); // from the side, turned a little towards the viewer
-  if (y > 6.4 || rim > 1) return null;
+  // From the side it would only be an edge, so it is turned a little towards the viewer, and more so the more the way in leads up
+  const side = Math.cos(angle) < 0 ? -1 : 1, up = -Math.sin(angle), wide = 3.5 + 3 * Math.max(0, up), u = x * side - 0.6, foot = y - u * up * 0.45, v = foot + 4.4, hole = Math.hypot(u / wide, v / 8.8), rim = Math.hypot(u / (wide + 2), v / 11.1);
+  if (foot > 6.4 || rim > 1) return null;
   if (hole < 1) return hole > 0.72 && u > 0.8 ? VAULT : clamp(0.5 + (u + 3) * 0.2); // a bit of the wall inside catches the light
-  if (u > 2 && chance(`${Math.round(x)}m${Math.round(y)}`) < 0.25 + (u - 2) * 0.16) return null; // the far side is overgrown
+  if (u > wide - 1.5 && chance(`${Math.round(x)}m${Math.round(y)}`) < 0.25 + (u - wide + 1.5) * 0.16) return null; // the far side is overgrown
   return rim > 0.94 ? MORTAR : Math.floor((Math.atan2(v * 0.6, u) + 4) * 3.6) % 2 ? STONES[1] : STONES[2];
 }
 // --- Small things beside the track. Light comes from the upper left ---
@@ -125,7 +138,7 @@ export class Scenery {
         along((at, s, set) => { if (set === layer && s % 6 >= 2 && s % 6 < 4) strip(-6, 6, (x, y) => WOOD[Math.floor(chance(`${x}w${y}`) * 2)])(at, s, set); });
         along((at, s, set) => { if (set === layer) for (const v of [-3.5, 3.5]) ground.dot(...at(v), set ? STEEL : UNSET); });
       }
-      for (const side of sides) if (net.links[n][side].keys) this.tunnel(side, gateOf(net, n, side), cx, cy);
+      for (const side of sides) if (net.links[n][side].keys) this.tunnel(gateOf(net, n, side), cx, cy);
       // Corners that neither a curve nor a hill needs
       const taken = ([x, y]) => pieces.some(([a, b]) => DX[a] + DX[b] === x && DY[a] + DY[b] === y) || sides.some((side) => net.links[n][side].keys && DX[side] * x + DY[side] * y > 0);
       const free = CORNERS.filter((corner) => !taken(corner)), place = (kind, [x, y], shift = 0) => {
@@ -140,27 +153,27 @@ export class Scenery {
   }
 
   // Everything is painted into the ground, trains leave out what is behind the gate. Only a mound in front of the viewer has to cover them.
-  tunnel(side, gate, cx, cy) {
-    const { k, ground, lawn, key } = this, shape = moundOf(side, gate), cover = [], reach = Math.ceil(key / 2) + 2, way = side === 1 ? 1 : -1;
+  tunnel(gate, cx, cy) {
+    const { k, ground, lawn, key } = this, { kind } = gate, shape = moundOf(gate), cover = [], reach = Math.ceil(key / 2) + 2, c = Math.cos(gate.angle), s = Math.sin(gate.angle);
     for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
       const px = Math.round(cx + dx), py = Math.round(cy + dy), x = dx / k, y = dy / k, at = (py * this.w + px) * 4;
       if (px < 0 || py < 0 || px >= this.w || py >= this.h) continue;
-      const nx = (x - shape.x) / shape.rx, ny = (y - shape.y) / shape.ry, rough = (chance(`${px}h${py}`) - 0.5) * 0.05, r = Math.hypot(nx, ny) + rough, gate_ = gateAt(side, gate, x, y);
-      const before = side % 2 ? x * way < gate && Math.abs(y) < 8 : side === 0 && y > -gate; // the track in front of the gate stays free
+      const nx = (x - shape.x) / shape.rx, ny = (y - shape.y) / shape.ry, rough = (chance(`${px}h${py}`) - 0.5) * 0.05, r = Math.hypot(nx, ny) + rough, spot = gateAt(gate, x - gate.x, y - gate.y);
+      const before = kind !== "behind" && !isInside(gate, x, y) && (kind === "front" || Math.abs((y - gate.y) * c - (x - gate.x) * s) < 8); // the track in front of the gate stays free
       if (r < 1 && !before) {
         const nz = Math.sqrt(1 - Math.min(1, r) ** 2), sun = nx * SUN[0] + ny * SUN[1] + nz * SUN[2], light = 0.56 + Math.round((sun * 0.74 + (chance(`${px}s${py}`) - 0.5) * 0.08) * 11) / 11;
-        const solid = ny > 0.25 || side === 0 ? clamp((1 - r) / EDGE) : 1, color = [0, 1, 2].map((c) => lawn.data[at + c] * light * (c === 2 ? 0.94 : 1));
-        if (side === 2 && Math.abs(x) < 12) cover.push([dx, dy, color, dy]);
+        const solid = ny > 0.25 || kind === "front" ? clamp((1 - r) / EDGE) : 1, color = [0, 1, 2].map((one) => lawn.data[at + one] * light * (one === 2 ? 0.94 : 1));
+        if (kind === "behind" && Math.abs(x - gate.x) < 12) cover.push([dx, dy, color, dy]);
         else ground.dot(px, py, color, solid);
       } else if (r < 1.14 && !before && nx + ny > 0) ground.dot(px, py, [18, 34, 24], 0.22 * (1.14 - r) / 0.14); // its shadow on the lawn
-      else if (side === 2 && r < 1.12 && Math.abs(x) < 8) ground.dot(px, py, DARK, 0.4);
-      if (gate_ === null) continue;
-      const color = typeof gate_ === "number" ? [0, 1, 2].map((c) => ground.data[at + c] + (DARK[c] - ground.data[at + c]) * (before || side === 0 ? gate_ : 1)) : gate_;
-      if (side === 2) cover.push([dx, dy, color, dy]); else ground.dot(px, py, color);
+      else if (kind === "behind" && r < 1.12 && Math.abs(x - gate.x) < 8) ground.dot(px, py, DARK, 0.4);
+      if (spot === null) continue;
+      const color = typeof spot === "number" ? [0, 1, 2].map((one) => ground.data[at + one] + (DARK[one] - ground.data[at + one]) * (before || kind === "front" ? spot : 1)) : spot;
+      if (kind === "behind") cover.push([dx, dy, color, dy]); else ground.dot(px, py, color);
     }
     if (cover.length) this.things.push({ pixels: cover, x: cx, y: cy, foot: cy + HALF * k });
   }
-  // cars: [{ car, i: key number, from, to, s, r, tunnels: [[side, gate]] }], puffs: [{ x, y, z, size, alpha }]
+  // cars: [{ car, i: key number, from, to, s, r, tunnels: gates as from gateOf() }], puffs: [{ x, y, z, size, alpha }]
   render(cars, puffs, hour) {
     const { pixels, w, h, k, lit } = this, { data } = pixels, light = lightAt(hour), dark = light[0] < 0.9 && light[2] < 0.95;
     data.set(this.ground.data);
@@ -170,7 +183,7 @@ export class Scenery {
       const [cx, cy] = this.center(one.i), [x, y, angle] = locate(one.from, one.to, one.s, one.r);
       return { ...one, cx, cy, x: Math.round(cx + x * k), y: Math.round(cy + y * k), angle, foot: cy + y * k };
     });
-    const hidden = ({ cx, cy, tunnels }, x, y) => tunnels.some(([side, gate]) => ((x - cx) * DX[side] + (y - cy) * DY[side]) / k > gate + 0.6);
+    const hidden = ({ cx, cy, tunnels }, x, y) => tunnels.some((gate) => isInside(gate, (x - cx) / k, (y - cy) / k, 0.6));
     for (const one of movers) {
       const seen = new Set();
       for (const [x, , , ground] of this.train[one.car].view(one.angle)) { const px = one.x + x + 1, py = one.y + ground + 1, id = py * w + px; if (!seen.has(id) && !hidden(one, px, py)) { seen.add(id); pixels.dot(px, py, [18, 24, 26], 0.35); } }

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { FOLDER } from "../tools/folder.js";
 import { T, build } from "./lay.js";
 
-const { Railway, SPEEDS } = await import(`../${FOLDER}/bin/railway.js`);
+const { Railway, SPEEDS } = await import(`../${FOLDER}/bin/railway.js`), { locate } = await import(`../${FOLDER}/bin/network.js`);
 // Drives in small steps and calls each(train, seconds) after every one
 const drive = (railway, seconds, each = () => {}, from = railway.at) => { for (let t = 0.05; t <= seconds + 1e-9; t += 0.05) { railway.advance(from + t * 1000); each(railway.trains[0], t); } };
 
@@ -86,6 +86,23 @@ test("changing connections: the train stays on its tile, survives a restart, and
     drive(railway, 1, () => { for (const train of railway.trains) assert.ok(railway.net.links[train.n][train.from] && railway.net.links[train.n][train.to]); });
     assert.equal(railway.trains.length, new Set(railway.net.live.map((one) => railway.net.part[one])).size);
   }
+});
+test("turning around: the cars stay where they are, the engine changes ends, and it goes on the other way", () => {
+  for (const drawing of [["###", "#.#", "###"], ["##..##", "#....#", "######"], ["#####", "#.#.#", "#####"], ["#"], ["##"]]) for (let seconds = 0.5; seconds < 40; seconds += 0.7) {
+    const { railway } = build(drawing), [train] = railway.trains, spots = () => railway.cars(train).map(({ car, n, from, to, s, r }) => [car, n, ...locate(from, to, s, r).slice(0, 2).map((v) => Math.round(v * 10) / 10 + 0)]);
+    drive(railway, seconds);
+    const before = spots(), { n } = train;
+    assert.ok(railway.reverse(n));
+    const after = spots(), middle = before.find(([car]) => car === 0), last = after.find(([car]) => car === 2);
+    if (middle && last) assert.ok(middle[1] === last[1] && Math.hypot(middle[2] - last[2], middle[3] - last[3]) < 1.5, `${drawing} after ${seconds}: ${middle} | ${last}`);
+    assert.equal(Boolean(before.find(([car]) => car === 2)), Boolean(after.find(([car]) => car === 0)), `${drawing} after ${seconds}`);
+    drive(railway, 15, (one) => assert.ok(railway.net.links[one.n][one.from] && railway.net.links[one.n][one.to] && one.s >= 0));
+  }
+});
+test("turning around on a round trip visits the tiles in the opposite order", () => {
+  const { railway } = build(["###", "#.#", "###"]), [train] = railway.trains, order = (seconds) => { const seen = []; drive(railway, seconds, ({ n }) => { if (seen.at(-1) !== n) seen.push(n); }); return seen; };
+  const there = order(22), back = (railway.reverse(train.n), order(22)), next = new Map(there.slice(1).map((n, i) => [there[i], n]));
+  assert.ok(back.slice(2).every((n, i) => next.get(n) === back[i + 1]), `${there} | ${back}`);
 });
 test("a restart forgets nothing, and nonsense in the saved state does no harm", () => {
   const { railway, n } = build(["#####", "#.#.#", "#####"]);

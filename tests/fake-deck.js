@@ -31,7 +31,7 @@ export async function fakeDeck({ settings = {}, env = {}, type = 0, cols = 5, ro
     down: (spot) => tell({ event: "keyDown", ...key(spot) }),
     up: (spot) => tell({ event: "keyUp", ...key(spot) }),
     press(spot) { deck.down(spot); deck.up(spot); },
-    async page(payload) { const n = pages.length; tell({ event: "sendToPlugin", action: `${UUID}.track`, context: "PAGE", payload }); await deck.until(() => pages.length > n, "settings page"); return pages.at(-1); },
+    async page(payload, context = "PAGE") { const n = pages.length; tell({ event: "sendToPlugin", action: `${UUID}.track`, context, payload }); await deck.until(() => pages.length > n, "settings page"); return pages.at(-1); },
     async until(test, what = "something", ms = 8000) { const end = Date.now() + ms; while (!test()) { if (!deck.alive || Date.now() > end) throw new Error(`waited in vain for ${what} ${trouble}`); await wait(30); } },
     async stop() { child.removeAllListeners("exit"); child.kill(); socket.terminate(); await new Promise((done) => server.close(done)); },
   };

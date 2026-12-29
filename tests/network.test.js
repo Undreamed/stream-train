@@ -28,6 +28,11 @@ test("alone: a line leads to its own other end, a single tile to itself", () => 
   assert.deepEqual(line.link(2, 0, RIGHT), { to: "0,0", side: LEFT, keys: 2 });
   assert.deepEqual(build([".#."]).link(1, 0, RIGHT), { to: "1,0", side: LEFT, keys: 2 });
 });
+test("a tile with two tunnels is always straight", () => {
+  const { net } = build(["#.#", "...", "#.#"]);
+  for (const n of net.live) assert.equal((net.sides(n)[0] + 2) % 4, net.sides(n)[1]);
+  assert.equal(whole({ net }), 1);
+});
 test("an odd end turns around below ground", () => {
   const { net, link } = build(["#####", "#...#", "#####", "..#.."]);
   assert.deepEqual(link(2, 3, DOWN), { to: "2,3", side: DOWN, keys: 2 });
@@ -86,6 +91,7 @@ test("whatever is laid, every side has a partner that points back, and there is 
     for (const n of net.live) {
       const sides = net.sides(n);
       assert.ok(sides.length >= 2, pages.join(" "));
+      if (sides.length === 2 && sides.every((side) => net.links[n][side].keys)) assert.equal((sides[0] + 2) % 4, sides[1], pages.join(" "));
       for (const side of sides) {
         const { to, side: other } = net.links[n][side], out = net.exit(n, side);
         assert.deepEqual([net.links[to][other].to, net.links[to][other].side], [n, side]);
@@ -95,7 +101,7 @@ test("whatever is laid, every side has a partner that points back, and there is 
   }
 });
 test("the way over a tile has no jumps, and is as long as it says", () => {
-  for (const r of [14, 20]) for (let from = 0; from < 4; from++) for (let to = 0; to < 4; to++) if (from !== to) {
+  for (const r of [16, 20]) for (let from = 0; from < 4; from++) for (let to = 0; to < 4; to++) if (from !== to) {
     const length = (to + 2) % 4 === from ? CELL : 2 * (24 - r) + (Math.PI / 2) * r, points = Array.from({ length: 201 }, (_, i) => locate(from, to, (length * i) / 200, r));
     for (let i = 1; i <= 200; i++) {
       const [[x, y, a], [x2, y2, a2]] = [points[i - 1], points[i]], step = Math.hypot(x2 - x, y2 - y);

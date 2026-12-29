@@ -1,9 +1,9 @@
 // One device: which tiles it shows, the steam in the air, and the picture for every key.
 import { isLarge } from "./decks.js";
-import { DX, DY, locate } from "./network.js";
+import { locate } from "./network.js";
 import { chance } from "./noise.js";
 import { Watch } from "./places.js";
-import { Scenery, gateOf } from "./scenery.js";
+import { Scenery, gateOf, isInside } from "./scenery.js";
 
 const HOURS = { day: 12, dusk: 19.3, night: 23 };
 const LIVES = 1.5, RISES = 9, CHIMNEY = 5.8; // seconds, units per second, and how far in front of the middle
@@ -32,7 +32,7 @@ export class Deck {
   // t: seconds. Paints and returns true if there is anything new to see
   paint(railway, { light }, t, date = new Date()) {
     const { scenery, tiles } = this, { net } = railway, keyOf = new Map([...tiles].map(([i, n]) => [n, i])), hour = HOURS[light] ?? date.getHours() + date.getMinutes() / 60;
-    const cars = railway.trains.flatMap((train) => railway.cars(train).filter(({ n }) => keyOf.has(n)).map((one) => ({ ...one, v: train.v, i: keyOf.get(one.n), tunnels: net.sides(one.n).filter((side) => net.links[one.n][side].keys).map((side) => [side, gateOf(net, one.n, side)]) })));
+    const cars = railway.trains.flatMap((train) => railway.cars(train).filter(({ n }) => keyOf.has(n)).map((one) => ({ ...one, v: train.v, i: keyOf.get(one.n), tunnels: net.sides(one.n).filter((side) => net.links[one.n][side].keys).map((side) => gateOf(net, one.n, side)) })));
     this.puffs = this.puffs.filter(({ born }) => t >= born && t - born < LIVES);
     for (const engine of cars) if (!engine.car) this.steam(engine, t);
     this.moving = cars.some(({ v }) => v > 0);
@@ -46,7 +46,7 @@ export class Deck {
   steam({ i, from, to, s, r, v, tunnels }, t) {
     if (t - this.last < (v ? 0.24 : 0.8) && t >= this.last) return;
     const { scenery } = this, [cx, cy] = scenery.center(i), [x, y, a] = locate(from, to, s, r), px = x + Math.cos(a) * CHIMNEY, py = y + Math.sin(a) * CHIMNEY;
-    if (tunnels.some(([side, gate]) => px * DX[side] + py * DY[side] > gate)) return;
+    if (tunnels.some((gate) => isInside(gate, px, py))) return;
     this.last = t;
     this.puffs.push({ x: cx + px * scenery.k, y: cy + (py - 12) * scenery.k, born: t, drift: chance(`${this.count++}`) - 0.5 });
   }

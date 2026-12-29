@@ -82,7 +82,12 @@ async function recount(news) {
 // --- Settings page ---
 function answer({ action, context, payload }) {
   if (!railway) return;
-  const changed = FIELDS.filter(({ id, choices }) => choices.includes(payload?.set?.[id]));
+  if (payload?.press === "reverse") {
+    const { home, col, row } = keys.get(context) ?? {}, n = home?.deck.tiles.get(col + row * home.deck.cols);
+    railway.advance(Date.now());
+    if (n !== undefined && railway.reverse(n)) { store(); for (const one of decks.values()) tick(one); }
+  }
+  const changed = FIELDS.filter(({ id, choices }) => choices?.includes(payload?.set?.[id]));
   if (changed.length) {
     for (const { id } of changed) saved[id] = payload.set[id];
     configure();
@@ -92,7 +97,7 @@ function answer({ action, context, payload }) {
   const text = textsFor(language());
   send({ event: "sendToPropertyInspector", action, context, payload: { page: {
     lang: language(), note: text.note,
-    fields: FIELDS.map(({ id, choices }) => ({ id, value: settings[id], label: text.fields[id], choices: choices.map((one) => [one, text.choices[id][one]]) })),
+    fields: FIELDS.map(({ id, choices, button = false }) => ({ id, button, value: settings[id], label: text.fields[id], choices: choices?.map((one) => [one, text.choices[id][one]]) })),
   } } });
 }
 

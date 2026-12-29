@@ -6,7 +6,7 @@
 // its own track. If a single end is left over, its tunnel turns around underground. So there is always a way on and a train never gets stuck.
 export const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0]; // sides: 0 up, 1 right, 2 down, 3 left
 export const HALF = 24, CELL = HALF * 2; // from the middle of a key to halfway into the gap. All lengths on the track are in these units
-const [UP, RIGHT, DOWN, LEFT] = [0, 1, 2, 3], WIDE = 20, TIGHT = 10; // curve radius. In front of a tunnel the curve has to end earlier
+const [UP, RIGHT, DOWN, LEFT] = [0, 1, 2, 3], WIDE = 20, TIGHT = 16; // curve radius, and the one into a tunnel leading up, where there is less room
 const TURN = 50, ASTRAY = 200, PAGE = 1000, OWN = 1e5, SELF = 1e6; // what makes a tunnel less attractive
 
 export const back = (side) => (side + 2) % 4;
@@ -66,7 +66,8 @@ export class Network {
       const dx = two.col - one.col, dy = two.row - one.row, far = Math.abs(dx) + Math.abs(dy), sideA = this.ahead(a, dx, dy), sideB = this.ahead(b, -dx, -dy);
       if (!dx || !dy) {
         const to = sideOf(dx, dy), from = back(to);
-        if (far > 1 && !links[a][to] && !links[b][from]) return { a, b, sideA: to, sideB: from, cost: far + TURN * ((to !== sideA) + (from !== sideB)), keys: far - 1 };
+        const fits = (n, side) => !links[n][side] && (links[n][back(side)] || !links[n].some((one) => one?.keys)); // two tunnels on one tile face each other, a corner has no room for both
+        if (far > 1 && fits(a, to) && fits(b, from)) return { a, b, sideA: to, sideB: from, cost: far + TURN * ((to !== sideA) + (from !== sideB)), keys: far - 1 };
       }
       return { a, b, sideA, sideB, cost: ASTRAY + far + own, keys: far };
     }
@@ -127,7 +128,7 @@ export class Network {
     Object.assign(tiles[n], { toe, turn: false });
     return true;
   }
-  radius(n, from, to) { return this.links[n][from]?.keys || this.links[n][to]?.keys ? TIGHT : WIDE; }
+  radius(n, from, to) { return this.links[n][UP]?.keys && (from === UP || to === UP) ? TIGHT : WIDE; }
   length(n, from, to) { const r = this.radius(n, from, to); return to === back(from) ? CELL : 2 * (HALF - r) + (Math.PI / 2) * r; }
 }
 

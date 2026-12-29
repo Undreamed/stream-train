@@ -34,6 +34,7 @@ Klick in der Stream-Deck-Software eine der Kacheln an.
 
 | Einstellung | Wirkung |
 | --- | --- |
+| **Zug wenden** | Schickt den Zug auf der Strecke dieser Kachel in die andere Richtung. |
 | **Kurz tippen** | Bedient die Bahn, und Halten baut. Oder umgekehrt, praktisch beim Bauen. |
 | **Tempo** | Etwa 2,4, 4 oder 1,3 Sekunden je Taste. |
 | **Zeit im Tunnel** | Höchstens 4 Sekunden, immer 1 Sekunde, oder so lange, wie der Weg wirklich ist. |
@@ -41,7 +42,7 @@ Klick in der Stream-Deck-Software eine der Kacheln an.
 | **Tageszeit** | Nach der Uhr, oder immer Tag, Abend oder Nacht. Nachts leuchten Fenster und Scheinwerfer. |
 | **Bewegung, Sprache** | Die Bewegung lässt sich reduzieren. Deutsch und Englisch. |
 
-Sie gelten für alle Kacheln.
+Alle außer der ersten gelten für alle Kacheln.
 
 ## Gut zu wissen
 

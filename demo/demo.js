@@ -6,14 +6,14 @@ import { Railway } from "../com.undreamed.streamtrain.sdPlugin/bin/railway.js";
 const TEXTS = {
   en: {
     intro: "A pixel-art model railway for your Stream Deck. Try it here, no Stream Deck needed.", get: "Get the plugin", other: "Deutsch", deck: "Deck", sizes: "Deck size", key: "Key", tools: "What to put on a key",
-    track: "Track", button: "Button", remove: "Remove", touch: "Tap", shape: "Connect", empty: "empty", example: "Another example", clear: "Clear", night: "Night",
+    track: "Track", button: "Button", remove: "Remove", touch: "Tap", shape: "Connect", reverse: "Turn train", empty: "empty", example: "Another example", clear: "Clear", night: "Night",
     start: "Pick something below, then tap or swipe over the keys.", go: "Tap the train, a switch or a piece of track. Connect changes where a track leads.",
     did: { stop: "The train stops.", go: "The train goes on.", switch: "Switch changed.", halt: "The train will stop here.", clear: "Signal taken away." },
     note: "Open ends find each other through tunnels. On a real deck the line can also run across several pages.",
   },
   de: {
     intro: "Eine Pixel-Modelleisenbahn für dein Stream Deck. Hier kannst du sie ausprobieren, auch ohne Stream Deck.", get: "Zum Plugin", other: "English", deck: "Deck", sizes: "Deckgröße", key: "Taste", tools: "Was auf eine Taste soll",
-    track: "Gleis", button: "Taste", remove: "Wegnehmen", touch: "Antippen", shape: "Verbinden", empty: "leer", example: "Anderes Beispiel", clear: "Leeren", night: "Nacht",
+    track: "Gleis", button: "Taste", remove: "Wegnehmen", touch: "Antippen", shape: "Verbinden", reverse: "Zug wenden", empty: "leer", example: "Anderes Beispiel", clear: "Leeren", night: "Nacht",
     start: "Such dir unten etwas aus und tippe oder streiche über die Tasten.", go: "Tippe auf den Zug, eine Weiche oder ein Gleis. „Verbinden“ ändert, wohin ein Gleis führt.",
     did: { stop: "Der Zug hält an.", go: "Der Zug fährt weiter.", switch: "Weiche umgestellt.", halt: "Hier hält der Zug.", clear: "Signal weggenommen." },
     note: "Offene Enden finden sich durch Tunnel. Auf dem echten Deck kann die Strecke auch über mehrere Seiten führen.",
@@ -132,6 +132,7 @@ const show = () => { example = (example + 1) % EXAMPLES[model].length; reset(EXA
 for (const [name, { name: title, cols: wide, rows: high }] of Object.entries(DECKS)) $("sizes").insertAdjacentHTML("beforeend", `<label><input type="radio" name="size" value="${name}"${name === model ? " checked" : ""}><span>${title} ${wide} × ${high}</span></label>`);
 $("sizes").onchange = ({ target }) => { setup(target.value); example = -1; show(); };
 $("example").onclick = show;
+$("reverse").onclick = () => { railway.advance(Date.now()); for (const { n } of [...railway.trains]) railway.reverse(n); };
 $("clear").onclick = () => { reset(); choose("track"); };
 
 // --- Painting ---

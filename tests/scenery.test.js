@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { FOLDER } from "../tools/folder.js";
 import { T, build } from "./lay.js";
 
-const { Deck } = await import(`../${FOLDER}/bin/deck.js`), { Stack } = await import(`../${FOLDER}/bin/stack.js`);
+const { Deck } = await import(`../${FOLDER}/bin/deck.js`), { Stack } = await import(`../${FOLDER}/bin/stack.js`), { gateOf, isInside } = await import(`../${FOLDER}/bin/scenery.js`), { locate } = await import(`../${FOLDER}/bin/network.js`);
 function show(rows, type = 0) {
   const { railway, n } = build(rows), cols = rows[0].length, deck = new Deck({ cols, rows: rows.length, type });
   deck.tiles = new Map(rows.flatMap((row, y) => [...row].flatMap((one, x) => (one === "#" ? [[x + y * cols, n(x, y)]] : []))));
@@ -23,6 +23,19 @@ test("the train is on the keys where it should be, and gone inside a tunnel", ()
   let shown = 0, hidden = 0;
   drive(0, 20, "day", () => { const cars = railway.cars(railway.trains[0]); if (cars.length) shown++; else hidden++; if (!cars.length && !deck.puffs.length) assert.ok(deck.shown); });
   assert.ok(shown > 100 && hidden > 10, `${shown} ${hidden}`);
+});
+test("a gate stands across the track, on every kind of tile and well inside the key", () => {
+  for (const rows of [["##.##"], ["#", "#", ".", "#", "#"], [".#.#.", ".#.#."], ["##", "..", "##"], ["#"], ["#.#", "...", "#.#"]]) {
+    const { net } = build(rows);
+    for (const n of net.live) for (const side of net.sides(n)) if (net.links[n][side].keys) {
+      const gate = gateOf(net, n, side), from = net.sides(n).find((one) => one !== side), length = net.length(n, from, side), r = net.radius(n, from, side), on = (s) => isInside(gate, ...locate(from, side, s, r));
+      assert.ok(Math.hypot(gate.x, gate.y) < 13, JSON.stringify(gate));
+      assert.ok(!on(0) && on(length), "from outside to inside");
+      let changes = 0;
+      for (let s = 1; s <= length; s++) changes += on(s) !== on(s - 1);
+      assert.equal(changes, 1);
+    }
+  }
 });
 test("nothing to see, nothing to paint", () => {
   const { deck, railway, drive } = show(["###", "#.#", "###"]);

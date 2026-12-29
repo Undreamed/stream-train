@@ -34,6 +34,7 @@ Click any of the tiles in the Stream Deck app.
 
 | Setting | What it does |
 | --- | --- |
+| **Turn the train around** | Sends the train on this tile's railway the other way. |
 | **Short tap** | Uses the railway, and holding builds. Or the other way round, which is handy while building. |
 | **Speed** | About 2.4, 4 or 1.3 seconds per key. |
 | **Time in tunnels** | At most 4 seconds, always 1 second, or as long as the way really is. |
@@ -41,7 +42,7 @@ Click any of the tiles in the Stream Deck app.
 | **Time of day** | Follows the clock, or always day, evening or night. At night the windows and the headlight are on. |
 | **Motion, Language** | Motion can be reduced. English and German. |
 
-They apply to all tiles.
+All but the first apply to all tiles.
 
 ## Good to know
 

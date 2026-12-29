@@ -130,6 +130,20 @@ export class Railway {
     }
   }
 
+  // Sends the train on the railway of tile n the other way. The engine moves to the other end, so all cars stay where they are.
+  // Returns whether there is a train.
+  reverse(n) {
+    const train = this.trains.find((one) => this.net.part[one.n] === this.net.part[n]);
+    if (!train) return false;
+    const { to: next, side } = this.net.links[train.n][train.to];
+    const way = [this.piece(next, side), train, ...train.trail].map(({ n: at, from, to, length, gap }) => ({ n: at, from, to, length, gap }));
+    let s = train.s - CARS.at(-1), i = 1; // piece 0 is the one the engine gets to next
+    while (s < 0 && way[i + 1]) { i++; s += way[i].length + way[i].gap; }
+    const inside = s > way[i].length; // the last car is in the tunnel between piece i and the one ahead of it
+    const turned = way.map((one, k) => ({ n: one.n, from: one.to, to: one.from, length: one.length, gap: way[k + 1]?.gap ?? 0 })), first = inside ? i - 1 : i, head = turned[first];
+    Object.assign(train, this.piece(head.n, head.from, head.to), { s: inside ? head.length + way[i].length + way[i].gap - s : Math.max(0, way[i].length - s), v: 0, trail: turned.slice(0, first).reverse() });
+    return true;
+  }
   // Gives tile n the next of its possible connections. Returns whether there is more than one
   reshape(n) { return this.net.choose(n) && this.lay(); }
   // Uses what is on tile n. Returns what happened: "stop", "go", "switch", "halt" (stop here next time), "clear", or null

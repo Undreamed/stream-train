@@ -10,7 +10,7 @@ const day = { light: "day" }, ROUND = ["0,0", "1,0", "2,0", "2,1", "2,2", "1,2",
 test("both languages have the same texts, and every choice has a name", () => {
   const shape = (value) => (value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, one]) => [key, shape(one)])) : typeof value);
   assert.deepEqual(shape(textsFor("de")), shape(textsFor("en")));
-  for (const { id, choices } of FIELDS) for (const name of [textsFor("en").fields[id], ...choices.map((one) => textsFor("en").choices[id][one])]) assert.ok(name, id);
+  for (const { id, choices = [] } of FIELDS) for (const name of [textsFor("en").fields[id], ...choices.map((one) => textsFor("en").choices[id][one])]) assert.ok(name, id);
 });
 describe("plugin", { concurrency: 4 }, () => {
   test("a round: all keys painted, the train moves, and hidden tiles cost nothing", async () => {
@@ -79,6 +79,21 @@ describe("plugin", { concurrency: 4 }, () => {
     deck.up("1,0");
     await wait(150);
     assert.deepEqual([ties(), state()], [third, used]);
+  });
+  test("the button turns only the train on the railway of its tile", async () => {
+    await using one = await open({ settings: { ...day, pages: "one" } }); const { deck } = one;
+    deck.show("0,0", "1,0", "0,1", "1,1");
+    await deck.until(() => deck.images.size === 4);
+    await wait(300);
+    deck.press("0,0");
+    await wait(200);
+    const way = () => JSON.stringify(trains(deck).map(({ tile, from, to }) => [tile, from, to])), before = way();
+    await deck.page({ press: "reverse" }, "somewhere else");
+    await wait(150);
+    assert.equal(way(), before);
+    assert.equal((await deck.page({ press: "reverse" }, "0,0")).fields.find(({ id }) => id === "reverse").label, textsFor("en").fields.reverse);
+    await deck.until(() => way() !== before, "the turn");
+    assert.ok(!Object.hasOwn(deck.saved, "reverse"));
   });
   test("a restart and a page flip forget nothing", async () => {
     let saved, kept;
