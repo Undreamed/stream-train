@@ -1,12 +1,12 @@
 {
   "name": "stream-train",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A pixel-art model railway across the keys of your Stream Deck.",
   "private": true,
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "node --test --test-reporter=./tools/brief.js tests/plugin.test.js tests/demo.test.js tests/places.test.js tests/network.test.js tests/railway.test.js tests/scenery.test.js",
+    "test": "node --test --test-reporter=./tools/brief.js tests/plugin.test.js tests/demo.test.js tests/places.test.js tests/network.test.js tests/railway.test.js tests/scenery.test.js tests/updates.test.js",
     "assets": "node tools/assets.js",
     "demo": "node tools/serve.js",
     "pictures": "node tools/pictures.js",

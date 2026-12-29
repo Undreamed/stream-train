@@ -116,6 +116,19 @@ describe("plugin", { concurrency: 4 }, () => {
     deck.press(ROUND[(ROUND.indexOf(here) + 4) % 8]);
     await deck.until(() => ties() !== before, "another connection");
   });
+  test("updates: a button looks at once, the page says how it went, and the release page opens in the browser", async () => {
+    await using one = await open({ settings: day }); const { deck } = one, hint = (page) => page.fields.find(({ id }) => id === "look").hint;
+    deck.show("0,0");
+    await deck.until(() => deck.images.size === 1);
+    assert.match(hint(await deck.page({ look: true })), /^(Version|Looking)/);
+    await deck.page({ press: "look" });
+    await wait(200);
+    assert.equal(hint(await deck.page({ look: true })), textsFor("en").update.failed);
+    assert.ok(deck.saved.updates.at > 0);
+    await deck.page({ press: "page" });
+    await deck.until(() => deck.opened.length === 1, "the browser");
+    assert.equal(deck.opened[0], "https://github.com/Undreamed/stream-train/releases/latest");
+  });
   test("a restart and a page flip forget nothing", async () => {
     let saved, kept;
     { await using one = await open({ settings: day }); const { deck } = one; deck.show(...ROUND, "1,1"); await deck.until(() => deck.saved.railway?.tiles.length === 9); await wait(300); deck.press("1,0"); await wait(200); saved = structuredClone(deck.saved); kept = new Map(deck.kept); }

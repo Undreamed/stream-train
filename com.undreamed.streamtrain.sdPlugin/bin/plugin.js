@@ -4,9 +4,10 @@ import { Deck } from "./deck.js";
 import { png } from "./png.js";
 import { followProfiles, readProfiles } from "./profiles.js";
 import { Railway } from "./railway.js";
-import { FIELDS, clean, textsFor } from "./settings.js";
+import { FIELDS, aboutUpdates, clean, textsFor } from "./settings.js";
+import { Updates } from "./updates.js";
 
-const { UUID } = JSON.parse(readFileSync(new URL("../manifest.json", import.meta.url), "utf8"));
+const { UUID, URL: HOME, Version } = JSON.parse(readFileSync(new URL("../manifest.json", import.meta.url), "utf8"));
 const FPS = { cozy: 20, slow: 15, fast: 30 }, CALM = 8, STANDS = 8, ELSEWHERE = 10; // frames per second: moving, reduced motion, only steam, and nothing to see here right now
 const IN_FLIGHT = 2, LOST = 2000, RECOUNT = 60e3; // frames on the way before new ones are skipped, and when a reply counts as lost
 
@@ -23,11 +24,11 @@ for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^
 const info = JSON.parse(args.info ?? "{}"), devices = new Map((info.devices ?? []).map((one) => [one.id, one]));
 const socket = new WebSocket(`ws://127.0.0.1:${args.port}`), send = (message) => socket.readyState === WebSocket.OPEN && socket.send(JSON.stringify(message));
 
-let saved = null, railway = null, settings = clean();
+let saved = null, railway = null, updates = null, settings = clean();
 const decks = new Map(), keys = new Map(); // device id -> { deck, keys, timer, waiting }, context -> { col, row, settings, home, last }
 const pending = [];
 
-const store = () => send({ event: "setGlobalSettings", context: args.pluginUUID, payload: Object.assign(saved, settings, { railway }) });
+const store = () => send({ event: "setGlobalSettings", context: args.pluginUUID, payload: Object.assign(saved, settings, { railway, updates }) });
 const remember = (context, value) => { if (keys.has(context)) keys.get(context).settings = value; send({ event: "setSettings", context, payload: value }); };
 const language = () => (settings.language === "auto" ? info.application?.language : settings.language);
 const configure = () => { settings = clean(saved); railway.configure(settings); };
@@ -81,8 +82,10 @@ async function recount(news) {
 }
 
 // --- Settings page ---
+let asking = null; // the page that is open: { action, context }
 function answer({ action, context, payload }) {
   if (!railway) return;
+  asking = { action, context };
   if (payload?.press === "reverse") {
     const { home, col, row } = keys.get(context) ?? {}, n = home?.deck.tiles.get(col + row * home.deck.cols);
     railway.advance(Date.now());
@@ -95,10 +98,18 @@ function answer({ action, context, payload }) {
     store();
     for (const home of decks.values()) tick(home);
   }
-  const text = textsFor(language());
-  send({ event: "sendToPropertyInspector", action, context, payload: { page: {
-    lang: language(), note: text.note,
-    fields: FIELDS.map(({ id, choices, button = false }) => ({ id, button, value: settings[id], label: text.fields[id], choices: choices?.map((one) => [one, text.choices[id][one]]) })),
+  if (payload?.press === "look") updates.look({ asked: true });
+  else if (payload?.press === "install") updates.install();
+  else if (payload?.press === "page") send({ event: "openUrl", payload: { url: updates.page } });
+  else if (settings.lookup === "daily") updates.look();
+  show();
+}
+function show() {
+  if (!asking) return;
+  const text = textsFor(language()), { banner, hint } = aboutUpdates(updates, language());
+  send({ event: "sendToPropertyInspector", ...asking, payload: { page: {
+    lang: language(), note: text.note, banner,
+    fields: FIELDS.map(({ id, choices, button = false }) => ({ id, button, value: settings[id], label: text.fields[id], ...(id === "look" && { hint }), choices: choices?.map((one) => [one, text.choices[id][one]]) })),
   } } });
 }
 
@@ -121,6 +132,7 @@ const handlers = {
     if (saved) return void pending.shift()?.waiting.shift();
     saved = { ...payload.settings };
     railway = new Railway(saved.railway);
+    updates = new Updates({ url: HOME, version: Version, saved: saved.updates, changed: () => { store(); show(); }, ...(process.env.STREAMDECK_UPDATES === "none" && { fetch: async () => { throw new Error("switched off for tests"); } }) });
     configure();
     followProfiles(() => recount(true));
     for (const home of decks.values()) tick(home);

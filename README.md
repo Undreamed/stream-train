@@ -48,12 +48,14 @@ Click any of the tiles in the Stream Deck app.
 | **Route** | Across all pages, or every page for itself with its own train. |
 | **Time of day** | Follows the clock, or always day, evening or night. At night the windows and the headlight are on. |
 | **Motion, Language** | Motion can be reduced. English and German. |
+| **Updates** | Looks for a new version when you open this page, once a day at most, or only when you ask. |
 
 All but the first apply to all tiles.
 
 ## Good to know
 
-- To notice deleted tiles and to know which page comes next, the plugin reads Stream Deck's profile files. It never writes to them, and nothing leaves your PC.
+- To notice deleted tiles and to know which page comes next, the plugin reads Stream Deck's profile files. It never writes to them.
+- To find updates, the plugin asks GitHub for the newest version. That is all it ever does online, and you can turn it off. Nothing about you or your deck is sent, but like any website GitHub sees your IP address. An update is only installed when you press the button and confirm it in the Stream Deck app.
 
 ## Development
 

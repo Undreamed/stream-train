@@ -48,12 +48,14 @@ Klick in der Stream-Deck-Software eine der Kacheln an.
 | **Strecke** | Über alle Seiten, oder jede Seite für sich mit eigenem Zug. |
 | **Tageszeit** | Nach der Uhr, oder immer Tag, Abend oder Nacht. Nachts leuchten Fenster und Scheinwerfer. |
 | **Bewegung, Sprache** | Die Bewegung lässt sich reduzieren. Deutsch und Englisch. |
+| **Updates** | Sieht beim Öffnen dieser Seite nach einer neuen Version, höchstens einmal am Tag, oder nur, wenn du fragst. |
 
 Alle außer der ersten gelten für alle Kacheln.
 
 ## Gut zu wissen
 
-- Um gelöschte Kacheln zu bemerken und die Reihenfolge der Seiten zu kennen, liest das Plugin die Profildateien der Stream-Deck-Software. Es schreibt dort nie hinein, und nichts verlässt deinen PC.
+- Um gelöschte Kacheln zu bemerken und die Reihenfolge der Seiten zu kennen, liest das Plugin die Profildateien der Stream-Deck-Software. Es schreibt dort nie hinein.
+- Für Updates fragt das Plugin GitHub nach der neuesten Version. Mehr macht es im Netz nie, und du kannst es abschalten. Über dich oder dein Deck wird nichts gesendet, GitHub sieht aber wie jede Webseite deine IP-Adresse. Installiert wird ein Update nur, wenn du den Knopf drückst und in der Stream-Deck-Software bestätigst.
 
 ## Lizenz
 
