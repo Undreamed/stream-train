@@ -6,7 +6,7 @@
 // its own track. If a single end is left over, its tunnel turns around underground. So there is always a way on and a train never gets stuck.
 export const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0]; // sides: 0 up, 1 right, 2 down, 3 left
 export const HALF = 24, CELL = HALF * 2; // from the middle of a key to halfway into the gap. All lengths on the track are in these units
-const [UP, RIGHT, DOWN, LEFT] = [0, 1, 2, 3], WIDE = 20, TIGHT = 14; // curve radius. In front of a tunnel the curve has to end earlier
+const [UP, RIGHT, DOWN, LEFT] = [0, 1, 2, 3], WIDE = 20, TIGHT = 10; // curve radius. In front of a tunnel the curve has to end earlier
 const TURN = 50, ASTRAY = 200, PAGE = 1000, OWN = 1e5, SELF = 1e6; // what makes a tunnel less attractive
 
 export const back = (side) => (side + 2) % 4;

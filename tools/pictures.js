@@ -35,5 +35,6 @@ if (process.argv[1]?.endsWith("pictures.js")) {
   scene("4-night", ["##.##", "#...#", "##.##"], 4.2, { light: "night" });
   scene("5-ends", [".#...", ".#.##", "....."], 2.5);
   for (const [name, seconds] of [["6-up", 7.5], ["7-down", 14], ["8-left", 17.5]]) scene(name, ["###", "#.#", "#.#", "###"], seconds);
+  scene("10-xl", ["##..#.##", "#...#..#", ".#.....#", "#####.##"], 6, { type: 2 });
   scene("9-column", ["#.#", "...", "#.#"], 3);
 }

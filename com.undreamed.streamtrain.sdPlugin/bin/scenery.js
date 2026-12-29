@@ -9,7 +9,7 @@ const GRASS = [[44, 88, 42], [54, 102, 46], [66, 118, 52], [80, 134, 58], [98, 1
 const GRAVEL = [[104, 96, 88], [120, 111, 101], [136, 127, 116], [152, 143, 131]], WOOD = [[84, 56, 36], [98, 66, 42]], STEEL = [208, 212, 220], UNSET = [58, 56, 66];
 const FLOWERS = [[250, 214, 84], [240, 240, 236], [226, 108, 98], [176, 140, 230]];
 const DARK = [15, 13, 18], IRON = [40, 40, 47], SHADE = [26, 26, 32];
-const STONES = [[116, 112, 116], [136, 131, 133], [154, 149, 149]], MORTAR = [92, 88, 94];
+const STONES = [[116, 112, 116], [136, 131, 133], [154, 149, 149]], MORTAR = [92, 88, 94], VAULT = [50, 46, 54];
 
 // Color multipliers by hour
 const LIGHTS = [[0, [0.34, 0.42, 0.7]], [5, [0.34, 0.42, 0.7]], [6.5, [0.96, 0.78, 0.8]], [8.5, [1, 1, 1]], [17, [1, 1, 1]], [19, [1.08, 0.82, 0.68]], [20.5, [0.64, 0.56, 0.78]], [22, [0.34, 0.42, 0.7]], [24, [0.34, 0.42, 0.7]]];
@@ -50,34 +50,35 @@ const coach = ([low, high]) => (u, v, z) => {
 };
 const TRAIN = [engine, coach([[30, 70, 116], [48, 102, 158]]), coach([[34, 90, 66], [54, 126, 90]])];
 
-// --- Tunnels: a grassy hill with a stone gate. The tilted view shows a gate from the front (up), from behind (down) or from the side ---
-const HILL = 15, TOP = 14.5, DEEP = HALF + 3;
-// How far the gate is from the middle of the key. Upwards it stands closer, or its arch would be cut off, but a curve needs the room.
-export const gateOf = (net, n, side) => (side === 2 ? 11 : side === 0 && net.links[n][2] && net.sides(n).length === 2 ? 3 : 9);
-const grain = noise(11), stone = (a, z) => (z % 3 < 0.9 || (a + (Math.floor(z / 3) % 2) * 2 + 40) % 4 < 0.9 ? MORTAR : STONES[Math.floor(chance(`${Math.round(a / 2)} ${Math.floor(z / 3)}`) * 3)]);
-const hill = (side, gate) => (u, v, z) => {
-  const o = Math.abs(v), front = side % 2 === 0;
-  if (u < gate || u > DEEP || o > HILL) return null;
-  if (front && u < gate + 1.8 && o < 9.4) {
-    if (z > 14 - Math.max(0, o - 5) * 0.7) return null;
-    return o < 5.6 && z < 11.4 - Math.max(0, o - 3) * 0.9 ? DARK : o < 7 && z > 2 && z < 13 ? STONES[2] : stone(v, z);
-  }
-  const height = TOP * Math.sqrt(1 - (o / HILL) ** 2) * (0.9 + 0.1 * clamp((u - gate) / 4)) - (front && u < gate + 1.8 ? 1.5 : 0);
-  if (z > height) return null;
-  const [x, y] = [[v, -u], [u, v], [-v, u], [-u, -v]][side], slope = clamp((height - z) / 3); // the slope facing the viewer lies in the shade
-  const spot = 0.5 + (z / TOP) * 0.42 - (y > 0 && side !== 2 ? 0.3 * (y / HILL) : 0) - slope * 0.12 + grain(x / 4 + 9, (y - z) / 3 + 3) * 0.55 - x * 0.004;
-  return GRASS[Math.floor(clamp(spot) * 4.99)];
-};
-// Seen from the side there would only be an edge, so the gate is turned a little towards the viewer. Pixels as from Stack.view()
-function sideGate(way, gate, k) {
-  const pixels = [];
-  for (let y = Math.floor(-17 * k); y <= 8 * k; y++) for (let x = Math.floor(3 * k); x <= 15 * k; x++) {
-    const u = (x / k - gate - 0.8), v = y / k + 4.6, hole = Math.hypot(u / 3.4, v / 8.6), rim = Math.hypot(u / 5.6, v / 11.2);
-    if (rim < 1 && y / k < 6.5) pixels.push([x * way, y, hole < 1 ? DARK : rim > 0.93 ? MORTAR : Math.floor((Math.atan2(v, u) + 4) * 3.4) % 2 ? STONES[1] : STONES[2], y]);
-  }
-  return pixels;
+// --- Tunnels: a mound that grows out of the same lawn, with a stone gate set into it ---
+// How far the gate is from the middle of the key: close enough to show the mound, but a curve or a second gate opposite needs some room
+export function gateOf(net, n, side) {
+  const across = net.links[n][(side + 2) % 4], roomy = across && !across.keys && net.sides(n).length === 2;
+  return side === 2 ? 11 : side === 0 ? (roomy ? 2 : 6) : across?.keys ? 9 : 6;
 }
-
+const SUN = [-0.42, -0.62, 0.66], EDGE = 0.16; // light from the upper left, and how much of the foot of a mound fades into the lawn
+const stone = (a, z) => (z % 3 < 0.9 || (a + (Math.floor(z / 3) % 2) * 2 + 40) % 4 < 0.9 ? MORTAR : STONES[Math.floor(chance(`${Math.round(a / 2)} ${Math.floor(z / 3)}`) * 3)]);
+// The outline as seen on the key, in units from its middle: a mound to the right or left, behind the gate, or in front of the viewer
+const moundOf = (side, gate) => (side === 0 ? { x: 0, y: -gate - 9.5, rx: 18, ry: 12 } : side === 2 ? { x: 0, y: gate + 3, rx: 16.5, ry: 16.5 } : { x: side === 1 ? gate + 8 : -gate - 8, y: -2.8, rx: 14.5, ry: 14.6 });
+// One spot of a gate: a color, null for nothing, or a number for how dark the way into the tunnel is there
+function gateAt(side, gate, x, y) {
+  if (side === 0) { // from the front
+    const o = Math.abs(x), z = -gate - y, arch = (r) => 5.2 + Math.sqrt(Math.max(0, r * r - o * o)) * 1.02;
+    if (z < 0 || o > 9.4 || z > 14.6 - Math.max(0, o - 4) ** 2 * 0.16) return null;
+    if (o < 5.8 && z < arch(5.8)) return clamp(0.45 + z * 0.14);
+    if (o < 7.8 && z < arch(7.8)) return o < 1 ? STONES[2] : z > 5 ? (Math.floor((Math.atan2(z - 5.2, x) / Math.PI) * 9) % 2 ? STONES[2] : STONES[1]) : z % 3 < 0.9 ? MORTAR : STONES[2];
+    return stone(x, z);
+  }
+  if (side === 2) { // from behind only the top of the wall is left
+    const o = Math.abs(x), top = moundOf(side, gate), rim = y - (top.y - top.ry * Math.sqrt(Math.max(0, 1 - (x / top.rx) ** 2)));
+    return o > 9 || rim < -0.6 || rim > 2.4 ? null : rim > 1.7 || (x + 40) % 3.6 < 0.8 ? MORTAR : STONES[Math.floor(chance(`${Math.floor((x + 40) / 3.6)}t`) * 2) + 1];
+  }
+  const u = (side === 1 ? x : -x) - gate - 0.6, v = y + 4.4, hole = Math.hypot(u / 3.5, v / 8.8), rim = Math.hypot(u / 5.5, v / 11.1); // from the side, turned a little towards the viewer
+  if (y > 6.4 || rim > 1) return null;
+  if (hole < 1) return hole > 0.72 && u > 0.8 ? VAULT : clamp(0.5 + (u + 3) * 0.2); // a bit of the wall inside catches the light
+  if (u > 2 && chance(`${Math.round(x)}m${Math.round(y)}`) < 0.25 + (u - 2) * 0.16) return null; // the far side is overgrown
+  return rim > 0.94 ? MORTAR : Math.floor((Math.atan2(v * 0.6, u) + 4) * 3.6) % 2 ? STONES[1] : STONES[2];
+}
 // --- Small things beside the track. Light comes from the upper left ---
 const LEAVES = [[22, 58, 38], [32, 78, 44], [48, 104, 52], [76, 136, 62], [112, 168, 78]], PINE = [[18, 50, 42], [26, 68, 50], [38, 90, 58], [62, 118, 70]], BARK = [88, 60, 40];
 const pick = (colors, v) => colors[clamp(Math.floor(v * colors.length), 0, colors.length - 1)];
@@ -100,7 +101,6 @@ export class Scenery {
     const gap = Math.round(key * GAP), pitch = key + gap, w = cols * pitch - gap, h = rows * pitch - gap, k = pitch / CELL;
     Object.assign(this, { cols, rows, key, pitch, w, h, k, pixels: new Pixels(w, h), ground: null, laid: "", things: [], lit: new Float32Array(w * h) });
     this.train = TRAIN.map((look) => new Stack(look, { reach: 11, height: 12, k }));
-    this.gates = new Map();
     this.kinds = Object.fromEntries(Object.entries(THINGS).map(([name, [look, size]]) => [name, new Stack(look, { ...size, k })]));
     // Grass everywhere, the same for every layout
     this.lawn = new Pixels(w, h);
@@ -139,13 +139,27 @@ export class Scenery {
     return true;
   }
 
-  tunnel(side, gate, x, y) {
-    const { k, gates } = this, id = `${side} ${gate}`, way = side === 1 ? 1 : -1;
-    if (!gates.has(id)) gates.set(id, { hill: new Stack(hill(side, gate + (side % 2 ? 0.8 : 0)), { reach: DEEP + 1, height: 16, k }).view([-0.25, 0, 0.25, 0.5][side] * Math.PI * 2), arch: side % 2 ? sideGate(way, gate, k) : [] });
-    const { hill: mound, arch } = gates.get(id);
-    this.things.push({ pixels: mound, x, y, foot: y + (side === 0 ? -20 : side === 2 ? HALF : -19) * k }, { pixels: arch, x, y, foot: y - 18 * k });
+  // Everything is painted into the ground, trains leave out what is behind the gate. Only a mound in front of the viewer has to cover them.
+  tunnel(side, gate, cx, cy) {
+    const { k, ground, lawn, key } = this, shape = moundOf(side, gate), cover = [], reach = Math.ceil(key / 2) + 2, way = side === 1 ? 1 : -1;
+    for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
+      const px = Math.round(cx + dx), py = Math.round(cy + dy), x = dx / k, y = dy / k, at = (py * this.w + px) * 4;
+      if (px < 0 || py < 0 || px >= this.w || py >= this.h) continue;
+      const nx = (x - shape.x) / shape.rx, ny = (y - shape.y) / shape.ry, rough = (chance(`${px}h${py}`) - 0.5) * 0.05, r = Math.hypot(nx, ny) + rough, gate_ = gateAt(side, gate, x, y);
+      const before = side % 2 ? x * way < gate && Math.abs(y) < 8 : side === 0 && y > -gate; // the track in front of the gate stays free
+      if (r < 1 && !before) {
+        const nz = Math.sqrt(1 - Math.min(1, r) ** 2), sun = nx * SUN[0] + ny * SUN[1] + nz * SUN[2], light = 0.56 + Math.round((sun * 0.74 + (chance(`${px}s${py}`) - 0.5) * 0.08) * 11) / 11;
+        const solid = ny > 0.25 || side === 0 ? clamp((1 - r) / EDGE) : 1, color = [0, 1, 2].map((c) => lawn.data[at + c] * light * (c === 2 ? 0.94 : 1));
+        if (side === 2 && Math.abs(x) < 12) cover.push([dx, dy, color, dy]);
+        else ground.dot(px, py, color, solid);
+      } else if (r < 1.14 && !before && nx + ny > 0) ground.dot(px, py, [18, 34, 24], 0.22 * (1.14 - r) / 0.14); // its shadow on the lawn
+      else if (side === 2 && r < 1.12 && Math.abs(x) < 8) ground.dot(px, py, DARK, 0.4);
+      if (gate_ === null) continue;
+      const color = typeof gate_ === "number" ? [0, 1, 2].map((c) => ground.data[at + c] + (DARK[c] - ground.data[at + c]) * (before || side === 0 ? gate_ : 1)) : gate_;
+      if (side === 2) cover.push([dx, dy, color, dy]); else ground.dot(px, py, color);
+    }
+    if (cover.length) this.things.push({ pixels: cover, x: cx, y: cy, foot: cy + HALF * k });
   }
-
   // cars: [{ car, i: key number, from, to, s, r, tunnels: [[side, gate]] }], puffs: [{ x, y, z, size, alpha }]
   render(cars, puffs, hour) {
     const { pixels, w, h, k, lit } = this, { data } = pixels, light = lightAt(hour), dark = light[0] < 0.9 && light[2] < 0.95;
