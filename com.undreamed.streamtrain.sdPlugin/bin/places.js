@@ -11,8 +11,9 @@ const number = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
 export class Places {
   // tiles: [{ id, spots, page, col, row, born, seen, gone, ...own }], pages: { id: { cols, born, met, sure, after, left, right, book, leaf } }
   // create(key): what a new tile brings along
-  constructor({ tiles = [], pages = {}, create = () => ({}) } = {}) {
-    Object.assign(this, { tiles, pages, create, near: [], shown: new Map() }); // shown: Watch -> the tiles its deck shows right now
+  // renamed(tile, names): some tiles got new ids, names: Map old id -> new id. For plugins that store ids of other tiles
+  constructor({ tiles = [], pages = {}, create = () => ({}), renamed = () => {} } = {}) {
+    Object.assign(this, { tiles, pages, create, renamed, near: [], shown: new Map() }); // shown: Watch -> the tiles its deck shows right now
     this.link();
   }
   // Keeps only what is usable from a saved state. own(raw): what the plugin stored on top
@@ -68,6 +69,37 @@ export class Places {
     return found.every((one) => one && one.page === found[0].page) && this.laid.filter(({ page }) => page === found[0].page).length === keys.length;
   }
 
+  // A page copied within a profile has the same ids as the original. The one being shown gets new ids here, so that both become independent and keep
+  // what they had. count: from readProfiles(). Returns [[context, id]] to store in the tiles. The files know them a moment later, count again then.
+  unshare({ pages, profiles }, now = Date.now()) {
+    const fresh = [];
+    for (const [watch, shown] of this.shown) {
+      const here = new Map(shown.map(({ id, col, row }) => [id, `${col},${row}`]));
+      for (const { list } of profiles) {
+        const own = list.flatMap((id) => pages.find(({ page }) => page === id) ?? []), front = own.find(({ at }) => at.size === here.size && [...at].every(([id, spot]) => here.get(id) === `${spot}`));
+        const copy = front && own.find((one) => one !== front && [...one.at.keys()].some((id) => here.has(id)));
+        if (!copy) continue;
+        const names = new Map(), page = newId();
+        this.pages[page] = { cols: this.pages[shown[0].page].cols, born: now, met: [], sure: false, after: null, book: null, leaf: 0 };
+        for (const [id, [col, row]] of copy.at) {
+          const tile = this.tiles.find((one) => one.id === id);
+          if (!tile) continue;
+          if (!here.has(id)) { Object.assign(tile, { page, col, row }); continue; }
+          this.tiles.push({ ...structuredClone(tile), spots: tile.spots.filter((spot) => !watch.before.includes(spot)), page, col, row });
+          names.set(id, newId());
+        }
+        for (const tile of shown) {
+          tile.id = names.get(tile.id) ?? tile.id;
+          tile.spots = tile.spots.filter((spot) => watch.before.includes(spot));
+          this.renamed(tile, names);
+          for (const spot of tile.spots) fresh.push([spot, tile.id]);
+        }
+        break;
+      }
+    }
+    if (fresh.length) this.link();
+    return fresh;
+  }
   // Applies what readProfiles() counted: whatever is missing there has been deleted, and the page order decides who is next to whom.
   // Returns null if the count cannot be trusted, because a visible tile is missing from it. Otherwise whether anything changed.
   recount({ ids, order }, now = Date.now()) {

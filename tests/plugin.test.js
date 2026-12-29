@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, test } from "node:test";
-import { FOLDER } from "../tools/folder.js";
+import { FOLDER, UUID } from "../tools/folder.js";
 import { fakeDeck, wait } from "./fake-deck.js";
 
 const { FIELDS, textsFor } = await import(`../${FOLDER}/bin/settings.js`);
@@ -111,6 +114,23 @@ describe("plugin", { concurrency: 4 }, () => {
     const { tiles } = deck.saved.railway;
     assert.deepEqual([tiles.length, tiles.filter(({ gone }) => gone).length], [10, 0]);
     assert.deepEqual(tiles.slice(0, 9).map(({ id, turn }) => [id, turn]), saved.railway.tiles.map(({ id, turn }) => [id, turn]));
+  });
+  test("a copied page gets its own track and train, both pages keep their connections", async () => {
+    const files = mkdtempSync(join(tmpdir(), "train-")), root = join(files, "ProfilesV3", "A.sdProfile"), write = (name, value) => { mkdirSync(join(root, name), { recursive: true }); writeFileSync(join(root, name, "manifest.json"), JSON.stringify(value)); };
+    write(".", { Pages: { Current: "one", Pages: ["one", "two"] } });
+    try {
+      await using one = await open({ settings: day, env: { STREAMDECK_FILES: files } }); const { deck } = one, block = ["0,0", "1,0", "0,1", "1,1"], live = () => deck.saved.railway.tiles.filter(({ gone }) => !gone);
+      const page = (name) => write(`Profiles/${name}`, { Controllers: [{ Type: "Keypad", Actions: Object.fromEntries(block.map((spot) => [spot, { UUID: `${UUID}.track`, Settings: deck.kept.get(name === "one" ? spot : `two:${spot}`) }])) }] });
+      deck.show(...block);
+      await deck.until(() => deck.kept.size === 4);
+      for (const spot of block) deck.kept.set(`two:${spot}`, deck.kept.get(spot));
+      page("one"); page("two");
+      deck.hide(...block);
+      deck.show(...block.map((spot) => `two:${spot}`));
+      await deck.until(() => { page("two"); return block.every((spot) => deck.kept.get(`two:${spot}`).tile !== deck.kept.get(spot).tile); }, "new ids");
+      page("two");
+      await deck.until(() => live().length === 8 && new Set(live().map((tile) => tile.page)).size === 2 && trains(deck).length === 2, "two pages with a train each");
+    } finally { rmSync(files, { recursive: true, force: true }); }
   });
   test("settings: checked, saved and effective at once", async () => {
     await using one = await open({ settings: day }); const { deck } = one;

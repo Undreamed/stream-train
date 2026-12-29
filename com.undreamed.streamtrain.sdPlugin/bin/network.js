@@ -22,6 +22,7 @@ export class Network {
     this.dig();
   }
   static fresh() { return { ties: {}, toe: null, turn: false }; } // ties: tile id -> connected or not, as chosen. toe: the side a switch branches from. turn: is it set to the branch?
+  static renamed(tile, names) { tile.ties = Object.fromEntries(Object.entries(tile.ties).map(([id, on]) => [names.get(id) ?? id, on])); }
   static clean({ ties, toe, turn } = {}) { return { ties: Object.fromEntries(Object.entries(ties ?? {}).filter(([, on]) => typeof on === "boolean")), toe: [UP, RIGHT, DOWN, LEFT].includes(toe) ? toe : null, turn: turn === true }; }
 
   // next: which tile touches which side, connected or not

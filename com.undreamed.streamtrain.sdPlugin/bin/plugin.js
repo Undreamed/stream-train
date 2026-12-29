@@ -74,8 +74,9 @@ async function recount(news) {
   counted = Date.now();
   for (const pause of news ? [0, 700, 2500] : [0]) {
     await new Promise((done) => setTimeout(done, pause));
-    const count = await readProfiles(UUID);
-    if (count && railway.places.recount(count)) { railway.lay(); store(); }
+    const count = await readProfiles(UUID), copied = count ? railway.places.unshare(count) : [];
+    for (const [context, id] of copied) remember(context, { tile: id });
+    if (copied.length || (count && railway.places.recount(count))) { railway.lay(); store(); }
   }
 }
 

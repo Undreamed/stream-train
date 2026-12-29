@@ -9,7 +9,7 @@ const PICKUP = 1.2, STEP = 0.025, CREEP = 1.5, SIGHT = 130, AWAY = 24 * 3600; //
 
 export class Railway {
   constructor(saved = null, now = Date.now()) {
-    this.places = new Places({ ...Places.clean({ tiles: saved?.tiles, pages: saved?.pages }, (raw) => ({ ...Network.clean(raw), halt: raw.halt === true }), now), create: () => ({ ...Network.fresh(), halt: false }) });
+    this.places = new Places({ ...Places.clean({ tiles: saved?.tiles, pages: saved?.pages }, (raw) => ({ ...Network.clean(raw), halt: raw.halt === true }), now), create: () => ({ ...Network.fresh(), halt: false }), renamed: Network.renamed });
     this.at = Math.min(now, Number(saved?.at) || now);
     Object.assign(this, { speed: SPEEDS.cozy, tunnel: "fitting", single: false, trains: [], known: "" });
     this.saved = (Array.isArray(saved?.trains) ? saved.trains : []).map((one) => ({ n: this.tiles.findIndex(({ id }) => id === one?.tile), from: one?.from, to: one?.to, s: Number(one?.s) || 0, stands: one?.stands === true, v: 0 }));
