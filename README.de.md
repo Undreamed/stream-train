@@ -20,9 +20,7 @@ Braucht Windows 10 oder neuer und Stream Deck 7.1 oder neuer. Entwickelt und get
 
 ## So funktioniert es
 
-![Eine längere Strecke mit Kurven, Kreuzung und vier Tunneln, und ein Halt am Signal](media/tour.webp)
-
-Elf Kacheln zwischen anderen Tasten: Kurven, eine Kreuzung, vier Tunnel und ein Halt am Signal.
+![Eine längere Strecke auf einem Stream Deck](media/tour.webp)
 
 - **Gleise verbinden sich von selbst.** Was sich berührt, wird zu Geraden, Kurven, Weichen oder Kreuzungen, auch vom rechten Rand einer Seite zum linken Rand der nächsten. Gleise, die nebeneinander her laufen, bleiben getrennt.
 - **Du bestimmst, wohin es geht.** Halte eine Taste, und ihr Gleis nimmt die nächste mögliche Verbindung an: Gerade, Kurve oder Weiche, abzweigend von jedem Ende. Weiter halten schaltet weiter. Die Nachbarn ziehen von selbst nach.

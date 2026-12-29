@@ -20,9 +20,7 @@ Needs Windows 10 or later and Stream Deck 7.1 or later. Developed and tested on 
 
 ## How it works
 
-![A longer line with bends, a crossing and four tunnels, and a stop at a signal](media/tour.webp)
-
-Eleven tiles between other keys: bends, a crossing, four tunnels, and a stop at a signal.
+![A longer line on a Stream Deck](media/tour.webp)
 
 - **Track connects by itself.** Tiles that touch become straights, curves, switches or crossings, also from the right edge of one page to the left edge of the next. Tracks running side by side stay apart.
 - **You decide where it leads.** Hold a key and its track takes the next possible connection: straight, curve or switch, branching from either end. Keep holding for more. Neighbors follow by themselves.
