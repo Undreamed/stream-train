@@ -1,0 +1,62 @@
+# St(r)eam Train
+
+A pixel-art model railway across the keys of your Stream Deck. Put track between your own keys and a small steam train comes along, through curves, switches and tunnels.
+
+![St(r)eam Train on a Stream Deck](media/demo.webp)
+
+**[Try it in your browser](https://undreamed.github.io/stream-train/demo/)**, no Stream Deck needed. · [Deutsche Version](README.de.md)
+
+> **Vibe coded.** The ideas and the testing are human, the code was written by Claude. It is a hobby project: it works on my desk, and I promise nothing beyond that.
+
+## Install
+
+1. Download the `.streamDeckPlugin` file from [Releases](../../releases) and double-click it.
+2. In the Stream Deck app, look for **St(r)eam Train** in the action list.
+3. Drag **Track** onto a few keys, next to each other or with gaps.
+
+Needs Windows 10 or later and Stream Deck 7.1 or later. So far it has only been tested on a simulated deck and in the browser.
+
+## How it works
+
+- **Track connects by itself.** Tiles that touch become straights, curves, switches or crossings, also from the right edge of one page to the left edge of the next.
+- **Open ends dig tunnels.** An end looks straight ahead for another open end, then around the corner, then anywhere on the page, then on other pages of the same profile. If there is none, the tunnel leads back to the other end of its own track. So the train never gets stuck.
+- **One train per railway.** It keeps going while you are on another page.
+
+| Tap | What happens |
+| --- | --- |
+| The train | It stops, or goes on. |
+| A switch | It changes direction. The bright rails show which way is set. |
+| Any other track | A signal goes up, and the train stops there the next time it comes by. Tap again to take the signal away. If the switches do not lead there, the train stops or goes on instead. |
+## Settings
+
+Click any of the tiles in the Stream Deck app.
+
+| Setting | What it does |
+| --- | --- |
+| **Speed** | About 2.4, 4 or 1.3 seconds per key. |
+| **Time in tunnels** | At most 4 seconds, always 1 second, or as long as the way really is. |
+| **Route** | Across all pages, or every page for itself with its own train. |
+| **Time of day** | Follows the clock, or always day, evening or night. At night the windows and the headlight are on. |
+| **Motion, Language** | Motion can be reduced. English and German. |
+
+They apply to all tiles.
+
+## Good to know
+
+- To notice deleted tiles and to know which page comes next, the plugin reads Stream Deck's profile files. It never writes to them, and nothing leaves your PC.
+
+## Development
+
+```
+npm install
+npm test
+npm run build
+```
+
+`npm run build` puts the installer into `dist`, `npm run demo` serves the demo page, which runs the same code in the browser. Where the track leads is in `bin/network.js`, the trains are in `bin/railway.js`, the drawing is in `bin/scenery.js`. There are no runtime dependencies.
+
+## License
+
+[MIT](LICENSE). Do what you like with it. If we ever meet and you think it is worth it, you can buy me a beer.
+
+Not affiliated with Elgato. Stream Deck is a trademark of Corsair Memory, Inc.

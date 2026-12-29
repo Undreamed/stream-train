@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { FOLDER } from "../tools/folder.js";
+import { T, build } from "./lay.js";
+
+const { Deck } = await import(`../${FOLDER}/bin/deck.js`), { Stack } = await import(`../${FOLDER}/bin/stack.js`);
+function show(rows, type = 0) {
+  const { railway, n } = build(rows), cols = rows[0].length, deck = new Deck({ cols, rows: rows.length, type });
+  deck.tiles = new Map(rows.flatMap((row, y) => [...row].flatMap((one, x) => (one === "#" ? [[x + y * cols, n(x, y)]] : []))));
+  const drive = (from, to, light = "day", each = () => {}) => { for (let t = from; t <= to; t += 0.05) { railway.advance(T + t * 1000); each(deck.paint(railway, { light }, t), t); } };
+  return { railway, deck, n, drive };
+}
+
+test("a stack turns, and what stands in front hides what is behind", () => {
+  const stack = new Stack((u, v) => (Math.abs(v) < 2.5 && Math.abs(u) < 6 ? [u > 0 ? 200 : 100, 0, 0] : null), { reach: 7, height: 5 });
+  const size = (view, i) => Math.max(...view.map((one) => one[i])) - Math.min(...view.map((one) => one[i])) + 1, [ahead, down] = [stack.view(0), stack.view(Math.PI / 2)];
+  assert.deepEqual([size(ahead, 0), size(ahead, 1), size(down, 0), size(down, 1)], [11, 9, 5, 15]);
+  assert.equal(new Set(down.map(([x, y]) => `${x},${y}`)).size, down.length);
+  assert.equal(stack.view(Math.PI * 2), ahead);
+});
+test("the train is on the keys where it should be, and gone inside a tunnel", () => {
+  const { deck, railway, drive } = show(["##...##"]);
+  let shown = 0, hidden = 0;
+  drive(0, 20, "day", () => { const cars = railway.cars(railway.trains[0]); if (cars.length) shown++; else hidden++; if (!cars.length && !deck.puffs.length) assert.ok(deck.shown); });
+  assert.ok(shown > 100 && hidden > 10, `${shown} ${hidden}`);
+});
+test("nothing to see, nothing to paint", () => {
+  const { deck, railway, drive } = show(["###", "#.#", "###"]);
+  drive(0, 1);
+  deck.tiles = new Map([...deck.tiles].filter(([i]) => railway.trainOn(deck.tiles.get(i)) !== railway.trains[0]).slice(0, 1));
+  const painted = [];
+  drive(1.05, 1.4, "day", (fresh) => painted.push(fresh));
+  assert.ok(painted.slice(-2).every((one) => !one) || deck.puffs.length);
+});
+test("night is darker, but the windows shine", () => {
+  const bright = (light) => { const { deck, drive } = show(["###", "#.#", "###"]); drive(0, 3, light); const { data } = deck.scenery.pixels; let sum = 0, windows = 0; for (let i = 0; i < data.length; i += 4) { sum += data[i + 1]; if (data[i] === 255 && data[i + 1] === 222 && data[i + 2] === 132) windows++; } return [sum, windows]; };
+  const [day, night] = [bright("day"), bright("night")];
+  assert.ok(night[0] < day[0] * 0.6 && night[1] > 5 && night[1] === day[1], JSON.stringify([day, night]));
+});
+test("large keys get a larger picture", () => {
+  for (const [type, size] of [[0, 72], [2, 96]]) { const { deck, drive } = show(["##", "##"], type); drive(0, 0.2); assert.equal(deck.image(0).length, (size * 3 + 1) * size); }
+});

@@ -1,0 +1,4 @@
+{
+  "Description": "Eine Pixel-Modelleisenbahn quer über dein Stream Deck. Leg Gleise zwischen deine eigenen Tasten, offene Enden finden sich durch Tunnel.",
+  "com.undreamed.streamtrain.track": { "Name": "Gleis", "Tooltip": "Ein Stück Gleis. Es verbindet sich mit den Kacheln daneben, und ein Zug kommt von selbst." }
+}

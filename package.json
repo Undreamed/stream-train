@@ -1,0 +1,22 @@
+{
+  "name": "stream-train",
+  "version": "0.1.0",
+  "description": "A pixel-art model railway across the keys of your Stream Deck.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-reporter=./tools/brief.js tests/plugin.test.js tests/demo.test.js tests/places.test.js tests/network.test.js tests/railway.test.js tests/scenery.test.js",
+    "assets": "node tools/assets.js",
+    "demo": "node tools/serve.js",
+    "pictures": "node tools/pictures.js",
+    "animation": "node tools/animation.js",
+    "build": "node tools/build.js",
+    "deploy": "npm test && node tools/deploy.js",
+    "release": "npm test && node tools/release.js"
+  },
+  "devDependencies": {
+    "@elgato/cli": "^1.7.0",
+    "ws": "^8.18.0"
+  }
+}

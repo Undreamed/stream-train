@@ -1,0 +1,29 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "St(r)eam Train",
+  "Version": "0.1.0.0",
+  "Author": "Undreamed",
+  "Description": "A pixel-art model railway across the keys of your Stream Deck. Lay track between your own keys, open ends find each other through tunnels.",
+  "UUID": "com.undreamed.streamtrain",
+  "Category": "St(r)eam Train",
+  "CategoryIcon": "imgs/icon",
+  "Icon": "imgs/plugin",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 3,
+  "Software": { "MinimumVersion": "7.1" },
+  "OS": [{ "Platform": "windows", "MinimumVersion": "10" }],
+  "Nodejs": { "Version": "24" },
+  "Actions": [
+    {
+      "Name": "Track",
+      "UUID": "com.undreamed.streamtrain.track",
+      "Icon": "imgs/icon",
+      "Tooltip": "A piece of railway track. It connects to the tiles next to it, and a train comes along by itself.",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "States": [{ "Image": "imgs/track" }],
+      "PropertyInspectorPath": "ui/settings.html"
+    }
+  ]
+}

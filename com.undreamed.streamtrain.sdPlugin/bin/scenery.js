@@ -1,0 +1,178 @@
+// Paints the landscape of one deck, including the strips hidden between the keys: grass, track, tunnels, signals and trains.
+import { CELL, DX, DY, HALF, locate } from "./network.js";
+import { chance, clamp, noise } from "./noise.js";
+import { Pixels } from "./pixels.js";
+import { Stack } from "./stack.js";
+
+const GRASS = [[44, 88, 42], [54, 102, 46], [66, 118, 52], [80, 134, 58], [98, 150, 66]];
+const GRAVEL = [[104, 96, 88], [120, 111, 101], [136, 127, 116], [152, 143, 131]], WOOD = [[84, 56, 36], [98, 66, 42]], STEEL = [208, 212, 220], RUST = [122, 98, 84];
+const FLOWERS = [[250, 214, 84], [240, 240, 236], [226, 108, 98], [176, 140, 230]];
+const DARK = [15, 13, 18], IRON = [40, 40, 47], SHADE = [26, 26, 32];
+const STONES = [[116, 112, 116], [136, 131, 133], [154, 149, 149]], MORTAR = [92, 88, 94];
+
+// Color multipliers by hour
+const LIGHTS = [[0, [0.34, 0.42, 0.7]], [5, [0.34, 0.42, 0.7]], [6.5, [0.96, 0.78, 0.8]], [8.5, [1, 1, 1]], [17, [1, 1, 1]], [19, [1.08, 0.82, 0.68]], [20.5, [0.64, 0.56, 0.78]], [22, [0.34, 0.42, 0.7]], [24, [0.34, 0.42, 0.7]]];
+export function lightAt(hour) {
+  const i = LIGHTS.findIndex(([h]) => h > hour), [a, from] = LIGHTS[i - 1], [b, to] = LIGHTS[i];
+  return from.map((v, k) => v + ((to[k] - v) * (hour - a)) / (b - a));
+}
+
+// --- Trains ---
+const LAMP = [255, 240, 176, 1], WINDOW = [255, 222, 132, 1], BRASS = [230, 184, 78];
+function engine(u, v, z) {
+  const o = Math.abs(v);
+  if (z < 2) return Math.abs(u) < 9.5 && o < 4 ? (z < 1 ? SHADE : u % 4 > 1.4 ? [150, 46, 40] : IRON) : null;
+  if (u >= 4.2 && u < 7.4 && o < 1.7 && z < 12) return z >= 11 ? DARK : z >= 9.5 ? BRASS : IRON; // chimney
+  if (u >= 0 && u < 2.6 && o < 1.4 && z >= 7 && z < 9) return BRASS; // steam dome
+  if (u > -9.6 && u < -2.4 && o < 4.7 && z < 11) { // cab
+    if (z >= 10) return [58, 58, 68];
+    if (z >= 9) return [44, 44, 52];
+    if (z >= 5 && z < 8 && (o > 3.6 ? u > -7.8 && u < -4 : o < 2.8)) return WINDOW;
+    return z < 4 ? [138, 32, 32] : [178, 44, 40];
+  }
+  if (u >= -2.4 && u < 9.4 && o < (z < 6 ? 3.7 : z < 7 ? 3 : z < 8 ? 2 : 0)) { // boiler
+    if (u > 8.2) return z >= 3.5 && z < 6 && o < 1.3 ? LAMP : IRON;
+    if ((u > 2.8 && u < 3.9) || (u > -1.2 && u < -0.2)) return BRASS;
+    return z >= 7 ? [232, 98, 82] : z >= 5 ? [208, 62, 52] : z >= 3 ? [178, 44, 40] : [138, 32, 32];
+  }
+  return null;
+}
+const coach = ([low, high]) => (u, v, z) => {
+  const o = Math.abs(v), e = Math.abs(u);
+  if (e > 8.5) return e < 9.8 && o < 0.8 && z >= 1 && z < 2 ? SHADE : null; // coupling
+  if (z < 2) return o < 3.8 ? (z < 1 ? SHADE : e % 5 > 2.4 ? [92, 92, 100] : IRON) : null;
+  if (z >= 9) return z < 10 && o < 2.6 && e < 7.8 ? (e < 1.2 || Math.abs(e - 5) < 1 ? [150, 146, 140] : [236, 229, 212]) : null; // vents on the roof
+  if (o > 4.4) return null;
+  if (z >= 8) return e > 7.8 || o > 3.6 ? [172, 160, 142] : [214, 204, 184];
+  if (z >= 4.6 && z < 7 && (o > 3.4 ? (u + 7.4) % 4.9 < 3.2 && e < 7.6 : o < 2 && e > 7.5)) return WINDOW;
+  return z < 3.4 ? low : z < 4.4 ? BRASS : high;
+};
+const TRAIN = [engine, coach([[30, 70, 116], [48, 102, 158]]), coach([[34, 90, 66], [54, 126, 90]])];
+
+// --- Tunnels: a grassy hill with a stone gate. The tilted view shows a gate from the front (up), from behind (down) or from the side ---
+const HILL = 15, TOP = 14.5, DEEP = HALF + 3;
+// How far the gate is from the middle of the key. Upwards it stands closer, or its arch would be cut off, but a curve needs the room.
+export const gateOf = (net, n, side) => (side === 2 ? 11 : side === 0 && net.links[n][2] && net.sides(n).length === 2 ? 3 : 9);
+const grain = noise(11), stone = (a, z) => (z % 3 < 0.9 || (a + (Math.floor(z / 3) % 2) * 2 + 40) % 4 < 0.9 ? MORTAR : STONES[Math.floor(chance(`${Math.round(a / 2)} ${Math.floor(z / 3)}`) * 3)]);
+const hill = (side, gate) => (u, v, z) => {
+  const o = Math.abs(v), front = side % 2 === 0;
+  if (u < gate || u > DEEP || o > HILL) return null;
+  if (front && u < gate + 1.8 && o < 9.4) {
+    if (z > 14 - Math.max(0, o - 5) * 0.7) return null;
+    return o < 5.6 && z < 11.4 - Math.max(0, o - 3) * 0.9 ? DARK : o < 7 && z > 2 && z < 13 ? STONES[2] : stone(v, z);
+  }
+  const height = TOP * Math.sqrt(1 - (o / HILL) ** 2) * (0.9 + 0.1 * clamp((u - gate) / 4)) - (front && u < gate + 1.8 ? 1.5 : 0);
+  if (z > height) return null;
+  const [x, y] = [[v, -u], [u, v], [-v, u], [-u, -v]][side], slope = clamp((height - z) / 3); // the slope facing the viewer lies in the shade
+  const spot = 0.5 + (z / TOP) * 0.42 - (y > 0 && side !== 2 ? 0.3 * (y / HILL) : 0) - slope * 0.12 + grain(x / 4 + 9, (y - z) / 3 + 3) * 0.55 - x * 0.004;
+  return GRASS[Math.floor(clamp(spot) * 4.99)];
+};
+// Seen from the side there would only be an edge, so the gate is turned a little towards the viewer. Pixels as from Stack.view()
+function sideGate(way, gate, k) {
+  const pixels = [];
+  for (let y = Math.floor(-17 * k); y <= 8 * k; y++) for (let x = Math.floor(3 * k); x <= 15 * k; x++) {
+    const u = (x / k - gate - 0.8), v = y / k + 4.6, hole = Math.hypot(u / 3.4, v / 8.6), rim = Math.hypot(u / 5.6, v / 11.2);
+    if (rim < 1 && y / k < 6.5) pixels.push([x * way, y, hole < 1 ? DARK : rim > 0.93 ? MORTAR : Math.floor((Math.atan2(v, u) + 4) * 3.4) % 2 ? STONES[1] : STONES[2], y]);
+  }
+  return pixels;
+}
+
+// --- Small things beside the track. Light comes from the upper left ---
+const LEAVES = [[22, 58, 38], [32, 78, 44], [48, 104, 52], [76, 136, 62], [112, 168, 78]], PINE = [[18, 50, 42], [26, 68, 50], [38, 90, 58], [62, 118, 70]], BARK = [88, 60, 40];
+const pick = (colors, v) => colors[clamp(Math.floor(v * colors.length), 0, colors.length - 1)];
+const ball = (colors, wide, tall, trunk = 0) => (u, v, z) => {
+  const r = Math.hypot(u, v), h = z - trunk;
+  if (h < 0) return r < 1.2 ? BARK : null;
+  return h > tall || r > wide * Math.sqrt(Math.max(0, 1 - ((h - tall * 0.45) / (tall * 0.62)) ** 2)) ? null : pick(colors, 0.1 + (h / tall) * 0.6 - (u + v) * 0.055 + (chance(`${Math.round(u)}l${Math.round(v)}${Math.round(z)}`) - 0.5) * 0.25);
+};
+const THINGS = {
+  tree: [ball(LEAVES, 4.2, 6.5, 2.5), { reach: 5, height: 10 }],
+  fir: [(u, v, z) => { const r = Math.hypot(u, v), h = z - 2; if (h < 0) return r < 1.1 ? BARK : null; return r > 3.9 - h * 0.42 - (h % 3) * 0.35 ? null : pick(PINE, 0.2 + (h % 3 < 1 ? -0.1 : 0.15) + h * 0.05 - u * 0.08); }, { reach: 5, height: 11 }],
+  bush: [ball(LEAVES, 3.2, 3.8), { reach: 4, height: 5 }],
+  rock: [(u, v, z) => (Math.hypot(u * 0.85, v * 1.15) > 3 * Math.sqrt(Math.max(0, 1 - (z / 3) ** 2)) ? null : pick([[84, 86, 90], [112, 114, 116], [142, 144, 142], [172, 172, 166]], 0.4 + z * 0.12 - u * 0.12 - v * 0.05)), { reach: 4, height: 3 }],
+  ...Object.fromEntries([1, 2, 3, 4].map((kind) => [`flowers${kind}`, [(u, v, z) => { const spot = chance(`${Math.round(u)}f${Math.round(v)}${kind}`); return spot < 0.72 || Math.hypot(u, v) > 3.6 ? null : z < 1 ? [40, 92, 44] : pick(FLOWERS, (spot - 0.72) / 0.28); }, { reach: 4, height: 2 }]])),
+  signal: [(u, v, z) => { const r = Math.hypot(u, v), wide = Math.max(Math.abs(u), Math.abs(v)); if (z < 1) return r < 2 ? [70, 68, 74] : null; if (z < 5) return r < 0.8 ? [214, 214, 220] : null; if (z >= 11) return wide < 1.6 ? DARK : null; return wide < 2.6 ? (Math.abs(u) < 1.6 && z >= 6 && z < 9 ? [255, 74, 58, 1] : DARK) : null; }, { reach: 4, height: 12 }],
+};
+const DECOR = ["tree", "fir", "bush", "rock", "flowers1", "flowers2", null], LOW = ["bush", "rock", "flowers3", "flowers4", null], CORNERS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
+export class Scenery {
+  constructor({ cols, rows, key = 36 }) {
+    const gap = Math.round(key / 3), pitch = key + gap, w = cols * pitch - gap, h = rows * pitch - gap, k = pitch / CELL;
+    Object.assign(this, { cols, rows, key, pitch, w, h, k, pixels: new Pixels(w, h), ground: null, laid: "", things: [], lit: new Float32Array(w * h) });
+    this.train = TRAIN.map((look) => new Stack(look, { reach: 11, height: 12, k }));
+    this.gates = new Map();
+    this.kinds = Object.fromEntries(Object.entries(THINGS).map(([name, [look, size]]) => [name, new Stack(look, { ...size, k })]));
+    // Grass everywhere, the same for every layout
+    this.lawn = new Pixels(w, h);
+    const patch = noise(5);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) this.lawn.data.set([...GRASS[Math.floor(clamp(0.42 + patch(x / 13, y / 9) * 0.8 + (chance(`${x},${y}`) - 0.5) * 0.42) * 4.99)], 255], (y * w + x) * 4);
+  }
+  center(i) { return [(i % this.cols) * this.pitch + (this.key - 1) / 2, Math.floor(i / this.cols) * this.pitch + (this.key - 1) / 2]; }
+
+  // tiles: Map key number -> tile number. Everything that does not move, painted once
+  lay(net, tiles) {
+    const id = JSON.stringify([...tiles].map(([i, n]) => [i, net.tiles[n].id, net.pieces(n), net.sides(n).map((side) => net.links[n][side].keys > 0), net.tiles[n].halt]));
+    if (id === this.laid) return false;
+    const ground = Object.assign(new Pixels(this.w, this.h), { data: this.lawn.data.slice() }), { k } = this;
+    Object.assign(this, { laid: id, things: [], ground });
+    for (const [i, n] of tiles) {
+      const [cx, cy] = this.center(i), pieces = net.pieces(n), sides = net.sides(n), tile = net.tiles[n];
+      const along = (each) => { for (const [from, to, set] of pieces) { const r = net.radius(n, from, to), length = net.length(n, from, to); for (let s = 0; s <= length; s += 0.25) { const [x, y, a] = locate(from, to, s, r); each((v) => [Math.round(cx + (x - Math.sin(a) * v) * k), Math.round(cy + (y + Math.cos(a) * v) * k)], s, set); } } };
+      const strip = (a, b, color) => (at, s, set) => { for (let v = a; v <= b; v += 0.5) { const [x, y] = at(v), c = color(x, y, s, set, v); if (c) ground.dot(x, y, c); } };
+      for (let f = 0; f < 3; f++) { const [x, y] = [chance(`${tile.id}x${f}`) - 0.5, chance(`${tile.id}y${f}`) - 0.5]; ground.dot(cx + x * this.key, cy + y * this.key, FLOWERS[Math.floor(chance(`${tile.id}c${f}`) * 4)]); }
+      along(strip(-7.6, 7.6, (x, y, s, set, v) => (Math.abs(v) < 6.8 || chance(`${x}e${y}`) > 0.5 ? GRAVEL[Math.floor(chance(`${y}g${x}`) * 4)] : null)));
+      for (const layer of [false, true]) {
+        along((at, s, set) => { if (set === layer && s % 6 >= 2 && s % 6 < 4) strip(-6, 6, (x, y) => WOOD[Math.floor(chance(`${x}w${y}`) * 2)])(at, s, set); });
+        along((at, s, set) => { if (set === layer) for (const v of [-3.5, 3.5]) ground.dot(...at(v), set ? STEEL : RUST); });
+      }
+      for (const side of sides) if (net.links[n][side].keys) this.tunnel(side, gateOf(net, n, side), cx, cy);
+      // Corners that neither a curve nor a hill needs
+      const taken = ([x, y]) => pieces.some(([a, b]) => DX[a] + DX[b] === x && DY[a] + DY[b] === y) || sides.some((side) => net.links[n][side].keys && DX[side] * x + DY[side] * y > 0);
+      const free = CORNERS.filter((corner) => !taken(corner)), place = (kind, [x, y], shift = 0) => {
+        const px = Math.round(cx + x * (12.5 + shift) * k), py = Math.round(cy + (y < 0 ? -8.5 - shift : 13 + shift) * k);
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -4; dx <= 5; dx++) if (Math.hypot((dx - 0.5) / 4.5, dy / 2) <= 1) ground.dot(px + dx, py + dy, [20, 34, 26], 0.32);
+        this.things.push({ pixels: this.kinds[kind].view(), x: px, y: py, foot: py });
+      };
+      if (tile.halt) place("signal", free.shift() ?? [1, 1], -1);
+      free.forEach((corner, c) => { const list = corner[1] > 0 ? LOW : DECOR, kind = list[Math.floor(chance(`${tile.id}d${c}`) * list.length)]; if (kind) place(kind, corner, Math.floor(chance(`${tile.id}s${c}`) * 3) - 1); });
+    }
+    return true;
+  }
+
+  tunnel(side, gate, x, y) {
+    const { k, gates } = this, id = `${side} ${gate}`, way = side === 1 ? 1 : -1;
+    if (!gates.has(id)) gates.set(id, { hill: new Stack(hill(side, gate + (side % 2 ? 0.8 : 0)), { reach: DEEP + 1, height: 16, k }).view([-0.25, 0, 0.25, 0.5][side] * Math.PI * 2), arch: side % 2 ? sideGate(way, gate, k) : [] });
+    const { hill: mound, arch } = gates.get(id);
+    this.things.push({ pixels: mound, x, y, foot: y + (side === 0 ? -20 : side === 2 ? HALF : -19) * k }, { pixels: arch, x, y, foot: y - 18 * k });
+  }
+
+  // cars: [{ car, i: key number, from, to, s, r, tunnels: [[side, gate]] }], puffs: [{ x, y, z, size, alpha }]
+  render(cars, puffs, hour) {
+    const { pixels, w, h, k, lit } = this, { data } = pixels, light = lightAt(hour), dark = light[0] < 0.9 && light[2] < 0.95;
+    data.set(this.ground.data);
+    lit.fill(0);
+    const put = (x, y, color) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= w || y >= h) return; const at = y * w + x; data.set(color.length > 3 ? color.slice(0, 3) : color, at * 4); lit[at] = color[3] ?? 0; };
+    const movers = cars.map((one) => {
+      const [cx, cy] = this.center(one.i), [x, y, angle] = locate(one.from, one.to, one.s, one.r);
+      return { ...one, cx, cy, x: Math.round(cx + x * k), y: Math.round(cy + y * k), angle, foot: cy + y * k };
+    });
+    const hidden = ({ cx, cy, tunnels }, x, y) => tunnels.some(([side, gate]) => ((x - cx) * DX[side] + (y - cy) * DY[side]) / k > gate + 0.6);
+    for (const one of movers) {
+      const seen = new Set();
+      for (const [x, , , ground] of this.train[one.car].view(one.angle)) { const px = one.x + x + 1, py = one.y + ground + 1, id = py * w + px; if (!seen.has(id) && !hidden(one, px, py)) { seen.add(id); pixels.dot(px, py, [18, 24, 26], 0.35); } }
+      if (dark && !one.car) this.beam(one, hidden);
+    }
+    for (const { pixels: shape, x, y, foot, ...one } of [...this.things, ...movers.map((one) => ({ ...one, pixels: this.train[one.car].view(one.angle) }))].sort((a, b) => a.foot - b.foot)) for (const [dx, dy, color, ground] of shape) if (!one.tunnels || !hidden(one, x + dx, y + ground)) put(x + dx, y + dy, color);
+    for (const { x, y, size, alpha } of puffs) { const r = size * k; for (let dy = -Math.ceil(r); dy <= r; dy++) for (let dx = -Math.ceil(r); dx <= r; dx++) if (dx * dx + dy * dy <= r * r) pixels.dot(x + dx, y + dy, dy > r * 0.3 ? [206, 208, 214] : [240, 240, 244], alpha); }
+    if (light.every((v) => v === 1)) return;
+    for (let at = 0; at < w * h; at++) { const glow = lit[at]; for (let c = 0; c < 3; c++) data[at * 4 + c] *= light[c] + (1 - light[c]) * glow; }
+  }
+  // The headlight on the ground
+  beam(one, hidden) {
+    const { w, h, k, lit } = this, c = Math.cos(one.angle), s = Math.sin(one.angle), far = 26 * k, size = Math.ceil(far);
+    for (let y = -size; y <= size; y++) for (let x = -size; x <= size; x++) {
+      const u = (x * c + y * s) / k - 9, v = Math.abs(y * c - x * s) / k, px = one.x + x, py = one.y + y;
+      if (u < 0 || u > 17 || v > 3 + u * 0.4 || px < 0 || py < 0 || px >= w || py >= h || hidden(one, px, py)) continue;
+      lit[py * w + px] = 0.75 * (1 - u / 17);
+    }
+  }
+}

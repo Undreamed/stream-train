@@ -1,0 +1,31 @@
+// Records media/demo.webp for the README. Needs ffmpeg in the PATH.
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { T, build } from "../tests/lay.js";
+import { FOLDER, at } from "./folder.js";
+
+const { Deck } = await import(`../${FOLDER}/bin/deck.js`);
+const ROWS = ["##.##", "#...#", "#####"], NIGHT = 21; // the last round is by night
+const FPS = 12, COLS = 5, KEY = 72, PITCH = 88, EDGE = 24, W = COLS * PITCH - 16 + EDGE * 2, H = ROWS.length * PITCH - 16 + EDGE * 2;
+const { railway, n } = build(ROWS, { settings: { speed: "fast" } }), deck = new Deck({ cols: COLS, rows: ROWS.length, type: 0 }), [train] = railway.trains;
+railway.tiles.forEach((tile, i) => (tile.id = `film${i}`));
+deck.tiles = new Map(ROWS.flatMap((row, y) => [...row].flatMap((one, x) => (one === "#" ? [[x + y * COLS, n(x, y)]] : []))));
+const ffmpeg = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-r", FPS, "-i", "-", "-c:v", "libwebp", "-lossless", "0", "-quality", "62", "-loop", "0", at("media/demo.webp")], { stdio: ["pipe", "inherit", "inherit"] });
+const corner = (x, y) => { const r = 9, dx = Math.max(r - x, x - (KEY - 1 - r), 0), dy = Math.max(r - y, y - (KEY - 1 - r), 0); return dx * dx + dy * dy > r * r; };
+const halt = n(2, 2);
+let waited = 0;
+for (let frame = 0; frame < 34 * FPS; frame++) {
+  const t = frame / FPS;
+  railway.advance(T + t * 1000);
+  if (frame === FPS * 3) railway.touch(halt);
+  if (train.stands && ++waited === FPS * 2) railway.touch(train.n);
+  deck.paint(railway, { light: t < NIGHT ? "day" : "night" }, t);
+  const picture = Buffer.alloc(W * H * 3, 26);
+  for (let i = 0; i < COLS * ROWS.length; i++) {
+    const raw = deck.tiles.has(i) ? deck.image(i) : null;
+    for (let y = 0; y < KEY; y++) for (let x = 0; x < KEY; x++) if (!corner(x, y)) { const to = ((EDGE + Math.floor(i / COLS) * PITCH + y) * W + EDGE + (i % COLS) * PITCH + x) * 3, from = y * (KEY * 3 + 1) + 1 + x * 3; if (raw) raw.copy(picture, to, from, from + 3); else picture.fill(8, to, to + 3); }
+  }
+  if (!ffmpeg.stdin.write(picture)) await once(ffmpeg.stdin, "drain");
+}
+ffmpeg.stdin.end();
+await once(ffmpeg, "close");
